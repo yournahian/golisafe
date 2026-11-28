@@ -23,6 +23,9 @@ export interface ProfileModalProps {
   user: ProfileUser | null;
   totalReportsCount?: number;
   onSignOut?: () => void;
+  isTestMode?: boolean;
+  onTestBoostTrust?: () => void;
+  onTestResetTrust?: () => void;
   isDark?: boolean;
   language?: 'en' | 'bn';
 }
@@ -70,6 +73,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   user,
   totalReportsCount = 0,
   onSignOut,
+  isTestMode = false,
+  onTestBoostTrust,
+  onTestResetTrust,
   isDark = true,
   language = 'en',
 }) => {
@@ -380,6 +386,82 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   ]}
                 />
               </View>
+
+              {/* Test Mode Only: Live Trust Score Simulator for Demo Presentation */}
+              {isTestMode && (
+                <View
+                  style={{
+                    marginTop: 12,
+                    paddingTop: 12,
+                    borderTopWidth: 1,
+                    borderTopColor: theme.cardBorder,
+                    gap: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: '#FBBF24',
+                      fontSize: 11,
+                      fontWeight: '700',
+                      letterSpacing: 0.4,
+                    }}
+                  >
+                    {language === 'bn'
+                      ? '🧪 টেস্ট মোড ডেমো — স্কোর বাড়িয়ে দেখান'
+                      : '🧪 TEST MODE DEMO — SIMULATE REPUTATION'}
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        height: 38,
+                        borderRadius: 10,
+                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                        borderWidth: 1,
+                        borderColor: '#10B981',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                      onPress={onTestBoostTrust}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={{
+                          color: '#34D399',
+                          fontSize: 12.5,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {language === 'bn' ? '+১৫ ট্রাস্ট স্কোর' : '+15 Trust Score'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{
+                        paddingHorizontal: 14,
+                        height: 38,
+                        borderRadius: 10,
+                        backgroundColor: theme.statBg,
+                        borderWidth: 1,
+                        borderColor: theme.cardBorder,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                      onPress={onTestResetTrust}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={{
+                          color: theme.textSecondary,
+                          fontSize: 12,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {language === 'bn' ? 'রিসেট (১০)' : 'Reset (10)'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
             </View>
 
             {/* Statistics / Impact Grid */}

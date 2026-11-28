@@ -981,25 +981,34 @@ export default function MapScreen() {
     [userLocation, hazards, syncRoutesToWebView],
   );
 
-  const handleAuthSuccess = useCallback((user: AuthUser) => {
-    if (user.id.startsWith('guest_')) {
-      setCurrentUser(null);
-      return;
-    }
-    const lowerEmail = user.email.toLowerCase();
-    const autoGuardian =
-      lowerEmail.includes('guardian') ||
-      lowerEmail.includes('trusted') ||
-      lowerEmail.includes('admin');
-    const initialScore = autoGuardian
-      ? Math.max(user.trust_score, 68)
-      : user.trust_score;
-    setCurrentUser({
-      ...user,
-      trust_score: initialScore,
-      is_trusted: autoGuardian || user.is_trusted || initialScore >= 50,
-    });
-  }, []);
+  const handleAuthSuccess = useCallback(
+    (user: AuthUser) => {
+      if (user.id.startsWith('guest_')) {
+        const guestScore = Math.max(deviceTrust.trust_score, user.trust_score);
+        setCurrentUser({
+          ...user,
+          display_name: 'Guest Citizen',
+          trust_score: guestScore,
+          is_trusted: deviceTrust.is_trusted || guestScore >= 50,
+        });
+        return;
+      }
+      const lowerEmail = user.email.toLowerCase();
+      const autoGuardian =
+        lowerEmail.includes('guardian') ||
+        lowerEmail.includes('trusted') ||
+        lowerEmail.includes('admin');
+      const initialScore = autoGuardian
+        ? Math.max(user.trust_score, 68)
+        : Math.max(user.trust_score, deviceTrust.trust_score);
+      setCurrentUser({
+        ...user,
+        trust_score: initialScore,
+        is_trusted: autoGuardian || user.is_trusted || initialScore >= 50,
+      });
+    },
+    [deviceTrust],
+  );
 
   const handleSubmitHazard = useCallback(
     async (payload: QuickReportHazardPayload) => {
@@ -3407,6 +3416,32 @@ export default function MapScreen() {
         }
         totalReportsCount={userReportsCount}
         onSignOut={() => setCurrentUser(null)}
+        isTestMode={demoMode}
+        onTestBoostTrust={() => {
+          setDeviceTrust((prev) => {
+            const nextScore = Math.min(100, prev.trust_score + 15);
+            return {
+              ...prev,
+              trust_score: nextScore,
+              is_trusted: nextScore >= 50,
+            };
+          });
+          setCurrentUser((prev) => {
+            if (!prev) return prev;
+            const nextScore = Math.min(100, Math.max(prev.trust_score, deviceTrust.trust_score) + 15);
+            return {
+              ...prev,
+              trust_score: nextScore,
+              is_trusted: nextScore >= 50,
+            };
+          });
+        }}
+        onTestResetTrust={() => {
+          setDeviceTrust({ trust_score: 10, is_trusted: false, spam_strikes: 0 });
+          setCurrentUser((prev) =>
+            prev ? { ...prev, trust_score: 10, is_trusted: false } : prev,
+          );
+        }}
         isDark={isNighttime}
         language={locale}
       />
