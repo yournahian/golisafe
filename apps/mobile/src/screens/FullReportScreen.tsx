@@ -22,7 +22,7 @@ import type {
   HazardSeverity,
 } from '../../../../packages/shared/api-contract';
 import type { QuickReportHazardPayload } from '../components/Report/QuickReportModal';
-import BottomNavBar from '../components/BottomNavBar';
+import AppDialog, { type AppDialogConfig } from '../components/AppDialog';
 import { TRANSLATIONS, type Language } from '../i18n/translations';
 import {
   classifyWithAI,
@@ -253,6 +253,7 @@ export default function FullReportScreen({
   const [recordSeconds, setRecordSeconds] = useState<number>(0);
   const [isClassifying, setIsClassifying] = useState<boolean>(false);
   const [aiResult, setAiResult] = useState<AiClassificationResult | null>(null);
+  const [dialogConfig, setDialogConfig] = useState<AppDialogConfig | null>(null);
 
   // FR-09 Lux sensor state for unlit_alley
   const [luxReading, setLuxReading] = useState<number | null>(null);
@@ -413,12 +414,15 @@ export default function FullReportScreen({
       if (fromCamera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert(
-            language === 'bn' ? 'অনুমতি প্রয়োজন' : 'Permission Required',
-            language === 'bn'
-              ? 'ছবি তুলতে ক্যামেরার অনুমতি দিন।'
-              : 'Please grant camera permission to capture photo evidence.',
-          );
+          setDialogConfig({
+            tone: 'warning',
+            title: language === 'bn' ? 'অনুমতি প্রয়োজন' : 'Permission Required',
+            message:
+              language === 'bn'
+                ? 'ছবি তুলতে ক্যামেরার অনুমতি দিন।'
+                : 'Please grant camera permission to capture photo evidence.',
+            actions: [{ label: 'OK', variant: 'primary' }],
+          });
           return;
         }
       }
@@ -457,10 +461,12 @@ export default function FullReportScreen({
         }
       }
     } catch (err: any) {
-      Alert.alert(
-        language === 'bn' ? 'ত্রুটি' : 'Error',
-        err?.message || 'Unable to attach photo. Please try again.',
-      );
+      setDialogConfig({
+        tone: 'error',
+        title: language === 'bn' ? 'ত্রুটি' : 'Photo Error',
+        message: err?.message || 'Unable to attach photo. Please try again.',
+        actions: [{ label: 'OK', variant: 'primary' }],
+      });
     }
   };
 
@@ -468,12 +474,16 @@ export default function FullReportScreen({
     try {
       const perm = await Audio.requestPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert(
-          language === 'bn' ? 'মাইক্রোফোন অনুমতি' : 'Microphone Permission',
-          language === 'bn'
-            ? 'ভয়েস রিপোর্ট রেকর্ড করতে মাইক্রোফোনের অনুমতি দিন।'
-            : 'Please grant microphone access to record a voice report.',
-        );
+        setDialogConfig({
+          tone: 'warning',
+          title:
+            language === 'bn' ? 'মাইক্রোফোন অনুমতি' : 'Microphone Permission',
+          message:
+            language === 'bn'
+              ? 'ভয়েস রিপোর্ট রেকর্ড করতে মাইক্রোফোনের অনুমতি দিন।'
+              : 'Please grant microphone access to record a voice report.',
+          actions: [{ label: 'OK', variant: 'primary' }],
+        });
         return;
       }
       await Audio.setAudioModeAsync({
@@ -488,7 +498,12 @@ export default function FullReportScreen({
       setIsRecording(true);
       setAiResult(null);
     } catch {
-      Alert.alert('Recording Error', 'Could not start voice recording.');
+      setDialogConfig({
+        tone: 'error',
+        title: 'Recording Error',
+        message: 'Could not start voice recording.',
+        actions: [{ label: 'OK', variant: 'primary' }],
+      });
     }
   };
 
@@ -521,12 +536,15 @@ export default function FullReportScreen({
           setLocationText(res.landmark_context);
         }
       } else {
-        Alert.alert(
-          language === 'bn' ? 'ভয়েস রেকর্ড সম্পন্ন' : 'Voice Recorded',
-          language === 'bn'
-            ? 'লাইভ AI ভয়েস বিশ্লেষণের জন্য সার্ভারে GEMINI_API_KEY প্রয়োজন — আপনার নির্বাচিত ক্যাটাগরি অপরিবর্তিত রাখা হয়েছে।'
-            : 'Live AI voice analysis requires GEMINI_API_KEY on the backend — your selected category was preserved.',
-        );
+        setDialogConfig({
+          tone: 'info',
+          title: language === 'bn' ? 'ভয়েস রেকর্ড সম্পন্ন' : 'Voice Recorded',
+          message:
+            language === 'bn'
+              ? 'এআই সার্ভার ব্যস্ত আছে — আপনার নির্বাচিত ক্যাটাগরি অপরিবর্তিত রাখা হয়েছে।'
+              : 'AI service busy or timed out — your selected category was preserved.',
+          actions: [{ label: 'OK', variant: 'primary' }],
+        });
       }
     } catch {
       setIsClassifying(false);
@@ -536,12 +554,15 @@ export default function FullReportScreen({
   const handleSubmit = async () => {
     const trimmedLoc = locationText.trim();
     if (!trimmedLoc) {
-      Alert.alert(
-        language === 'bn' ? 'অবস্থান প্রয়োজন' : 'Location Required',
-        language === 'bn'
-          ? 'দয়া করে রাস্তা বা এলাকার নাম লিখুন।'
-          : 'Please enter a street address or landmark.',
-      );
+      setDialogConfig({
+        tone: 'warning',
+        title: language === 'bn' ? 'অবস্থান প্রয়োজন' : 'Location Required',
+        message:
+          language === 'bn'
+            ? 'দয়া করে রাস্তা বা এলাকার নাম লিখুন।'
+            : 'Please enter a street address or landmark.',
+        actions: [{ label: 'OK', variant: 'primary' }],
+      });
       return;
     }
 
@@ -576,10 +597,13 @@ export default function FullReportScreen({
       });
       onClose();
     } catch (err) {
-      Alert.alert(
-        language === 'bn' ? 'সাবমিশন ব্যর্থ' : 'Submission Error',
-        err instanceof Error ? err.message : 'Failed to submit hazard report.',
-      );
+      setDialogConfig({
+        tone: 'error',
+        title: language === 'bn' ? 'সাবমিশন ব্যর্থ' : 'Submission Error',
+        message:
+          err instanceof Error ? err.message : 'Failed to submit hazard report.',
+        actions: [{ label: 'OK', variant: 'primary' }],
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -1430,6 +1454,13 @@ export default function FullReportScreen({
             )}
           </TouchableOpacity>
         </ScrollView>
+
+      <AppDialog
+        visible={Boolean(dialogConfig)}
+        config={dialogConfig}
+        onDismiss={() => setDialogConfig(null)}
+        isDark={isDark}
+      />
     </View>
   );
 }

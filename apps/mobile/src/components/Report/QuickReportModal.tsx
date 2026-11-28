@@ -15,6 +15,7 @@ import { Audio } from 'expo-av';
 import { LightSensor } from 'expo-sensors';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import AppIcon from '../AppIcon';
+import AppDialog, { type AppDialogConfig } from '../AppDialog';
 import {
   HazardCategory,
   HazardSeverity,
@@ -204,6 +205,7 @@ export const QuickReportModal: React.FC<QuickReportModalProps> = ({
   >(null);
   const [aiDraft, setAiDraft] = useState<AiClassificationResult | null>(null);
   const [luxReading, setLuxReading] = useState<number | null>(null);
+  const [dialogConfig, setDialogConfig] = useState<AppDialogConfig | null>(null);
 
   const effectiveCoords = initialCoords ?? currentLocation;
   const latitude = effectiveCoords.latitude;
@@ -271,21 +273,26 @@ export const QuickReportModal: React.FC<QuickReportModalProps> = ({
   }, [visible, selectedCategory]);
 
   const handlePhotoChoice = () => {
-    Alert.alert(
-      bn ? 'ছবি যুক্ত করুন' : 'Add Photo',
-      bn ? 'ছবি তোলার মাধ্যম নির্বাচন করুন' : 'Choose photo source',
-      [
+    setDialogConfig({
+      tone: 'photo',
+      title: bn ? 'ছবি যুক্ত করুন' : 'Add Photo Evidence',
+      message: bn
+        ? 'ছবি তোলার মাধ্যম নির্বাচন করুন'
+        : 'Choose how you want to attach photo evidence',
+      actions: [
         {
-          text: bn ? 'ক্যামেরা' : 'Take Photo',
+          label: bn ? 'ক্যামেরা দিয়ে তুলুন' : 'Take Photo',
+          variant: 'primary',
           onPress: () => pickImage(true),
         },
         {
-          text: bn ? 'গ্যালারি' : 'Choose Gallery',
+          label: bn ? 'গ্যালারি থেকে দিন' : 'Choose from Gallery',
+          variant: 'secondary',
           onPress: () => pickImage(false),
         },
-        { text: bn ? 'বাতিল' : 'Cancel', style: 'cancel' },
+        { label: bn ? 'বাতিল' : 'Cancel', variant: 'cancel' },
       ],
-    );
+    });
   };
 
   const pickImage = async (fromCamera: boolean) => {
@@ -293,12 +300,14 @@ export const QuickReportModal: React.FC<QuickReportModalProps> = ({
       if (fromCamera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert(
-            bn ? 'অনুমতি প্রয়োজন' : 'Permission Required',
-            bn
+          setDialogConfig({
+            tone: 'warning',
+            title: bn ? 'অনুমতি প্রয়োজন' : 'Permission Required',
+            message: bn
               ? 'ছবি তুলতে ক্যামেরার অনুমতি দিন।'
               : 'Please grant camera permission to take a photo.',
-          );
+            actions: [{ label: 'OK', variant: 'primary' }],
+          });
           return;
         }
       }
@@ -338,10 +347,12 @@ export const QuickReportModal: React.FC<QuickReportModalProps> = ({
         }
       }
     } catch (err: any) {
-      Alert.alert(
-        bn ? 'ত্রুটি' : 'Error',
-        err?.message || 'Unable to attach photo. Please try again.',
-      );
+      setDialogConfig({
+        tone: 'error',
+        title: bn ? 'ত্রুটি' : 'Photo Error',
+        message: err?.message || 'Unable to attach photo. Please try again.',
+        actions: [{ label: 'OK', variant: 'primary' }],
+      });
     }
   };
 
@@ -350,12 +361,14 @@ export const QuickReportModal: React.FC<QuickReportModalProps> = ({
       setAiDraft(null);
       const perm = await Audio.requestPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert(
-          bn ? 'অনুমতি প্রয়োজন' : 'Microphone Permission',
-          bn
+        setDialogConfig({
+          tone: 'warning',
+          title: bn ? 'অনুমতি প্রয়োজন' : 'Microphone Permission',
+          message: bn
             ? 'ভয়েস রিপোর্ট রেকর্ড করতে মাইক্রোফোনের অনুমতি দিন।'
             : 'Please grant microphone access to record a voice report.',
-        );
+          actions: [{ label: 'OK', variant: 'primary' }],
+        });
         return;
       }
       await Audio.setAudioModeAsync({
@@ -369,7 +382,12 @@ export const QuickReportModal: React.FC<QuickReportModalProps> = ({
       setRecordDuration(0);
       setIsRecording(true);
     } catch {
-      Alert.alert('Recording Error', 'Unable to start audio recording.');
+      setDialogConfig({
+        tone: 'error',
+        title: 'Recording Error',
+        message: 'Unable to start audio recording.',
+        actions: [{ label: 'OK', variant: 'primary' }],
+      });
     }
   };
 
@@ -434,10 +452,12 @@ export const QuickReportModal: React.FC<QuickReportModalProps> = ({
       });
       onClose();
     } catch (err: any) {
-      Alert.alert(
-        bn ? 'সাবমিশন ব্যর্থ' : 'Submission Error',
-        err?.message || 'Could not submit hazard report.',
-      );
+      setDialogConfig({
+        tone: 'error',
+        title: bn ? 'সাবমিশন ব্যর্থ' : 'Submission Error',
+        message: err?.message || 'Could not submit hazard report.',
+        actions: [{ label: 'OK', variant: 'primary' }],
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -757,6 +777,13 @@ export const QuickReportModal: React.FC<QuickReportModalProps> = ({
           )}
         </View>
       </View>
+
+      <AppDialog
+        visible={Boolean(dialogConfig)}
+        config={dialogConfig}
+        onDismiss={() => setDialogConfig(null)}
+        isDark={isDark}
+      />
     </Modal>
   );
 };

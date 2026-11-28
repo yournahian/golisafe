@@ -65,6 +65,7 @@ import { styles } from './MapScreen.styles';
 import FullReportScreen, { type FullReportDraft } from './FullReportScreen';
 import HazardDetailsScreen from './HazardDetailsScreen';
 import BottomNavBar from '../components/BottomNavBar';
+import AppDialog, { type AppDialogConfig } from '../components/AppDialog';
 import { LEAFLET_HTML } from './mapTemplate';
 
 try {
@@ -429,6 +430,7 @@ export default function MapScreen() {
   });
   const [driverBypassDismissed, setDriverBypassDismissed] =
     useState<boolean>(false);
+  const [dialogConfig, setDialogConfig] = useState<AppDialogConfig | null>(null);
 
   // Multi-Route Risk Scoring & Live Toggle State
   const [routeOptions, setRouteOptions] = useState<SafeRouteOption[]>([]);
@@ -1068,22 +1070,26 @@ export default function MapScreen() {
       setReportModalVisible(false);
       refreshDeviceTrust();
       const queuedOffline = createdRecord.id.startsWith('offline-');
-      Alert.alert(
-        queuedOffline
+      setDialogConfig({
+        tone: queuedOffline ? 'info' : 'success',
+        title: queuedOffline
           ? locale === 'bn'
             ? 'অফলাইনে সংরক্ষিত হয়েছে'
             : 'Saved Offline'
           : locale === 'bn'
             ? 'রিপোর্ট জমা হয়েছে'
             : 'Hazard Reported',
-        queuedOffline
+        message: queuedOffline
           ? locale === 'bn'
             ? 'ইন্টারনেট ফিরে এলে আপনার রিপোর্ট স্বয়ংক্রিয়ভাবে সিঙ্ক হবে।'
             : 'No connection detected. Your report is queued locally and will auto-sync when online.'
           : locale === 'bn'
             ? 'ধন্যবাদ! আপনার ঝুঁকির রিপোর্ট ম্যাপে যুক্ত হয়েছে।'
             : 'Thank you! Your hazard report is now visible on the Dhaka safety map.',
-      );
+        actions: [
+          { label: locale === 'bn' ? 'ঠিক আছে' : 'Got it', variant: 'primary' },
+        ],
+      });
     },
     [currentUser, userTrustWeight, clearTappedPinOnMap, locale],
   );
@@ -1097,12 +1103,16 @@ export default function MapScreen() {
         hazard.longitude,
       );
       if (!demoMode && distMeters > 150) {
-        Alert.alert(
-          locale === 'bn' ? '১৫০ মিটারের মধ্যে থাকুন' : '150m Proximity Required',
-          locale === 'bn'
-            ? `ভোট দিতে ঝুঁকির ১৫০ মিটারের মধ্যে থাকতে হবে (বর্তমানে ${distMeters}মি দূরে)। দূর থেকে টেস্ট করতে Layers মেনু থেকে Demo Mode চালু করুন।`
-            : `You must be within 150m of this hazard to vote (currently ${distMeters}m away). Toggle Demo Mode ON in Layers for remote presentation.`,
-        );
+        setDialogConfig({
+          tone: 'warning',
+          title:
+            locale === 'bn' ? '১৫০ মিটারের মধ্যে থাকুন' : '150m Proximity Required',
+          message:
+            locale === 'bn'
+              ? `ভোট দিতে ঝুঁকির ১৫০ মিটারের মধ্যে থাকতে হবে (বর্তমানে ${distMeters}মি দূরে)। দূর থেকে টেস্ট করতে TEST মোড চালু করুন।`
+              : `You must be within 150m of this hazard to vote (currently ${distMeters}m away). Switch to TEST mode for remote demo.`,
+          actions: [{ label: locale === 'bn' ? 'বুঝেছি' : 'OK', variant: 'primary' }],
+        });
         return;
       }
 
@@ -1151,10 +1161,12 @@ export default function MapScreen() {
           errMsg.toLowerCase().includes('already voted') ||
           errMsg.toLowerCase().includes('demo mode')
         ) {
-          Alert.alert(
-            locale === 'bn' ? 'ভোট সীমাবদ্ধ' : 'Vote Restricted',
-            errMsg,
-          );
+          setDialogConfig({
+            tone: 'warning',
+            title: locale === 'bn' ? 'ভোট সীমাবদ্ধ' : 'Vote Restricted',
+            message: errMsg,
+            actions: [{ label: locale === 'bn' ? 'ঠিক আছে' : 'OK', variant: 'primary' }],
+          });
           return;
         }
         const nextCount = currentCount + userTrustWeight;
@@ -1183,12 +1195,16 @@ export default function MapScreen() {
         hazard.longitude,
       );
       if (!demoMode && distMeters > 150) {
-        Alert.alert(
-          locale === 'bn' ? '১৫০ মিটারের মধ্যে থাকুন' : '150m Proximity Required',
-          locale === 'bn'
-            ? `সমাধান নিশ্চিত করতে ঝুঁকির ১৫০ মিটারের মধ্যে থাকতে হবে (বর্তমানে ${distMeters}মি দূরে)। Layers মেনু থেকে Demo Mode চালু করুন।`
-            : `You must be within 150m of this hazard to mark cleared (currently ${distMeters}m away). Toggle Demo Mode ON in Layers for remote presentation.`,
-        );
+        setDialogConfig({
+          tone: 'warning',
+          title:
+            locale === 'bn' ? '১৫০ মিটারের মধ্যে থাকুন' : '150m Proximity Required',
+          message:
+            locale === 'bn'
+              ? `সমাধান নিশ্চিত করতে ঝুঁকির ১৫০ মিটারের মধ্যে থাকতে হবে (বর্তমানে ${distMeters}মি দূরে)। TEST মোড চালু করুন।`
+              : `You must be within 150m of this hazard to mark cleared (currently ${distMeters}m away). Switch to TEST mode for remote demo.`,
+          actions: [{ label: locale === 'bn' ? 'বুঝেছি' : 'OK', variant: 'primary' }],
+        });
         return;
       }
 
@@ -1230,10 +1246,12 @@ export default function MapScreen() {
           errMsg.toLowerCase().includes('already voted') ||
           errMsg.toLowerCase().includes('demo mode')
         ) {
-          Alert.alert(
-            locale === 'bn' ? 'ভোট সীমাবদ্ধ' : 'Vote Restricted',
-            errMsg,
-          );
+          setDialogConfig({
+            tone: 'warning',
+            title: locale === 'bn' ? 'ভোট সীমাবদ্ধ' : 'Vote Restricted',
+            message: errMsg,
+            actions: [{ label: locale === 'bn' ? 'ঠিক আছে' : 'OK', variant: 'primary' }],
+          });
           return;
         }
         const nextResolved = currentResolved + userTrustWeight;
@@ -3444,6 +3462,12 @@ export default function MapScreen() {
         }}
         isDark={isNighttime}
         language={locale}
+      />
+      <AppDialog
+        visible={Boolean(dialogConfig)}
+        config={dialogConfig}
+        onDismiss={() => setDialogConfig(null)}
+        isDark={isNighttime}
       />
     </View>
   );
