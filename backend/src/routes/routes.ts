@@ -210,13 +210,14 @@ function evaluateRouteRisk(
       minClearanceMeters = minDistance;
     }
 
-    // Tight street-level direct hit (<= 14m): hazard is on this street/alley.
-    // If hazard is near start/end (< 20m), only count as a hit when the route actually
+    // Tight street-level direct hit (<= 22m): catches hazards on the road or sidewalk/GPS-offset
+    // beside the traversed street, while ignoring hazards 26m+ inside separate side alleys.
+    // If hazard is near start/end (< 26m), only count as a hit when the route actually
     // walks CLOSER to (i.e. crosses over) the hazard than the endpoint itself!
-    const crossesNearEnd = distToEnd < 20 ? minDistance < distToEnd - 3 : true;
-    const crossesNearStart = distToStart < 20 ? minDistance < distToStart - 3 : true;
+    const crossesNearEnd = distToEnd < 26 ? minDistance < distToEnd - 3 : true;
+    const crossesNearStart = distToStart < 26 ? minDistance < distToStart - 3 : true;
 
-    if (minDistance <= 14 && crossesNearEnd && crossesNearStart) {
+    if (minDistance <= 22 && crossesNearEnd && crossesNearStart) {
       hazardsNearRoute++;
       blockingHazards.push(hazard);
       const sev = (hazard.severity || '').toString().toLowerCase();

@@ -146,11 +146,11 @@ function scorePolylineRisk(
       coords,
     );
 
-    const crossesNearEnd = distToEnd < 20 ? minDistance < distToEnd - 3 : true;
-    const crossesNearStart = distToStart < 20 ? minDistance < distToStart - 3 : true;
+    const crossesNearEnd = distToEnd < 26 ? minDistance < distToEnd - 3 : true;
+    const crossesNearStart = distToStart < 26 ? minDistance < distToStart - 3 : true;
 
-    // Tight street-level hit radius (<= 14m) with directional endpoint check
-    if (minDistance <= 14 && crossesNearEnd && crossesNearStart) {
+    // Street-level hit radius (<= 22m) catches sidewalk/GPS-offset pins while ignoring separate alleys
+    if (minDistance <= 22 && crossesNearEnd && crossesNearStart) {
       hazardsNearRoute += 1;
       blockingHazards.push(hazard);
       const sev = (hazard.severity || '').toLowerCase();
