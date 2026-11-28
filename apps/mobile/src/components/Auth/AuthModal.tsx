@@ -586,6 +586,7 @@ const styles = StyleSheet.create({
   },
   keyboardContainer: {
     width: '100%',
+    maxHeight: '88%',
   },
   sheetContainer: {
     borderTopLeftRadius: 24,
@@ -593,8 +594,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1.5,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    maxHeight: '90%',
-    paddingBottom: 28,
+    paddingBottom: Platform.OS === 'ios' ? 28 : 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.35,

@@ -181,9 +181,10 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   navIconPill: {
-    width: 48,
-    height: 26,
-    borderRadius: 12,
+    width: 52,
+    height: 28,
+    borderRadius: 14,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
