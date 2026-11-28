@@ -132,6 +132,101 @@ export async function reverseGeocodeOsm(
   }
 }
 
+export interface OsmSafeCrossing {
+  id: string;
+  name: string;
+  kind: 'zebra' | 'footbridge';
+  latitude: number;
+  longitude: number;
+  distanceMeters: number;
+}
+
+/**
+ * Queries real OpenStreetMap crossings (zebra/signal crossings + safe footbridges)
+ * via Overpass API within `radiusMeters`, excluding any footbridge currently flagged
+ * as an active `unsafe_footbridge` hazard.
+ */
+export async function fetchNearestSafeCrossingsOsm(
+  latitude: number,
+  longitude: number,
+  radiusMeters = 1500,
+  unsafeFootbridges: Array<{ latitude: number; longitude: number }> = [],
+): Promise<OsmSafeCrossing[]> {
+  try {
+    const query =
+      `[out:json][timeout:4];(` +
+      `node["highway"="crossing"](around:${radiusMeters},${latitude},${longitude});` +
+      `way["highway"="footway"]["bridge"="yes"](around:${radiusMeters},${latitude},${longitude});` +
+      `);out center 20;`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': 'GoliSafe/1.0',
+      },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const elements: any[] = Array.isArray(json?.elements) ? json.elements : [];
+
+    const results: OsmSafeCrossing[] = [];
+    for (const el of elements) {
+      const lat = typeof el.lat === 'number' ? el.lat : el.center?.lat;
+      const lng = typeof el.lon === 'number' ? el.lon : el.center?.lon;
+      if (typeof lat !== 'number' || typeof lng !== 'number') continue;
+
+      const isBridge = el.type === 'way' || el.tags?.bridge === 'yes';
+      const kind: 'zebra' | 'footbridge' = isBridge ? 'footbridge' : 'zebra';
+
+      // Exclude any OSM footbridge that has an active unsafe_footbridge hazard on it
+      if (kind === 'footbridge') {
+        const flaggedUnsafe = unsafeFootbridges.some(
+          (u) => computeDistanceMeters(lat, lng, u.latitude, u.longitude) <= 65,
+        );
+        if (flaggedUnsafe) continue;
+      }
+
+      const dist = computeDistanceMeters(latitude, longitude, lat, lng);
+      // Skip crossings within 30m of the unsafe footbridge itself
+      if (dist < 30) continue;
+
+      // Deduplicate closely spaced crossing nodes (< 45m apart)
+      const isDup = results.some(
+        (r) => computeDistanceMeters(lat, lng, r.latitude, r.longitude) < 45,
+      );
+      if (isDup) continue;
+
+      const osmName = el.tags?.name || el.tags?.['name:en'] || '';
+      const crossingType =
+        el.tags?.crossing === 'traffic_signals'
+          ? 'Signalized Zebra Crossing'
+          : el.tags?.crossing === 'zebra' || el.tags?.crossing === 'marked'
+            ? 'Marked Zebra Crossing'
+            : kind === 'footbridge'
+              ? 'Safe Pedestrian Footbridge'
+              : 'Street Crossing';
+
+      results.push({
+        id: `osm-${el.type}-${el.id}`,
+        name: osmName ? `${osmName} (${crossingType})` : crossingType,
+        kind,
+        latitude: lat,
+        longitude: lng,
+        distanceMeters: dist,
+      });
+    }
+
+    return results.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 5);
+  } catch {
+    return [];
+  }
+}
+
 export function findNearbyCorridorHazards(
   userLat: number,
   userLng: number,

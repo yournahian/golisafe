@@ -3304,6 +3304,9 @@ export default function MapScreen() {
             h.landmark_context || CATEGORY_META[h.category]?.name || 'Hazard',
           )
         }
+        onRouteToCoords={(lat, lng, label) =>
+          handleFindSafeRoute(lat, lng, label)
+        }
         onFocusOnMap={(h) => {
           setSelectedHazardId(h.id);
           webViewRef.current?.injectJavaScript(

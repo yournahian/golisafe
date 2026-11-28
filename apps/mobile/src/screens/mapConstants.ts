@@ -98,16 +98,6 @@ export const DHAKA_CROSSINGS: CrossingSafetyMarker[] = [
     longitude: 90.3842,
     note: 'Hawker congestion and dim stairwell lighting after 8 PM',
   },
-  {
-    id: 'crossing-shonir-akhra-zebra',
-    name: 'Shonir Akhra Highway Zebra Crossing',
-    type: 'zebra_crossing',
-    status: 'safe',
-    badgeLabel: 'Safe Crossing',
-    latitude: 23.7059,
-    longitude: 90.4502,
-    note: 'Lit surface crossing near Dania side — safer than dark overbridge at night',
-  },
 ];
 
 export const DHAKA_SEED_HAZARDS: HazardRecord[] = [

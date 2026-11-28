@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -15,7 +15,11 @@ import type { HazardRecord } from '../../../../packages/shared/api-contract';
 import AppIcon from '../components/AppIcon';
 import { TRANSLATIONS, type Language } from '../i18n/translations';
 import { CATEGORY_META, DARK_THEME, LIGHT_THEME } from './mapConstants';
-import { computeDistanceMeters } from './mapGeoUtils';
+import {
+  computeDistanceMeters,
+  fetchNearestSafeCrossingsOsm,
+  type OsmSafeCrossing,
+} from './mapGeoUtils';
 
 export interface HazardDetailsScreenProps {
   visible: boolean;
@@ -33,6 +37,7 @@ export interface HazardDetailsScreenProps {
   onConfirm: (hazard: HazardRecord) => void;
   onResolve: (hazard: HazardRecord) => void;
   onFindSafeRoute: (hazard: HazardRecord) => void;
+  onRouteToCoords?: (lat: number, lng: number, label: string) => void;
   onFocusOnMap: (hazard: HazardRecord) => void;
 }
 
@@ -52,8 +57,36 @@ export default function HazardDetailsScreen({
   onConfirm,
   onResolve,
   onFindSafeRoute,
+  onRouteToCoords,
   onFocusOnMap,
 }: HazardDetailsScreenProps) {
+  const [nearestCrossing, setNearestCrossing] =
+    useState<OsmSafeCrossing | null>(null);
+  const [loadingCrossing, setLoadingCrossing] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!visible || !hazard || hazard.category !== 'unsafe_footbridge') {
+      setNearestCrossing(null);
+      setLoadingCrossing(false);
+      return;
+    }
+    setLoadingCrossing(true);
+    fetchNearestSafeCrossingsOsm(hazard.latitude, hazard.longitude, 1500, [
+      { latitude: hazard.latitude, longitude: hazard.longitude },
+    ])
+      .then((list) => {
+        if (!active) return;
+        setNearestCrossing(list[0] ?? null);
+      })
+      .finally(() => {
+        if (active) setLoadingCrossing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [visible, hazard]);
+
   if (!hazard) return null;
 
   const theme = isDark ? DARK_THEME : LIGHT_THEME;
@@ -246,7 +279,7 @@ export default function HazardDetailsScreen({
                     {hazard.sub_tag || 'Low lighting / hawker congestion at night'}
                   </Text>
                 </View>
-                <View
+                <TouchableOpacity
                   style={[
                     styles.compareBox,
                     {
@@ -254,14 +287,58 @@ export default function HazardDetailsScreen({
                       borderColor: '#10B981',
                     },
                   ]}
+                  activeOpacity={nearestCrossing ? 0.8 : 1}
+                  disabled={!nearestCrossing}
+                  onPress={() => {
+                    if (!nearestCrossing) return;
+                    onClose();
+                    onRouteToCoords?.(
+                      nearestCrossing.latitude,
+                      nearestCrossing.longitude,
+                      nearestCrossing.name,
+                    );
+                  }}
                 >
                   <Text style={[styles.compareTitle, { color: '#34D399' }]}>
-                    ✅ Zebra Crossing
+                    {nearestCrossing?.kind === 'footbridge'
+                      ? '✅ Safe Footbridge'
+                      : '✅ Nearest Crossing'}
                   </Text>
-                  <Text style={[styles.compareNote, { color: theme.text }]}>
-                    Well-lit surface crossing with active traffic visibility
-                  </Text>
-                </View>
+                  {loadingCrossing ? (
+                    <Text style={[styles.compareNote, { color: theme.textSecondary }]}>
+                      {language === 'bn'
+                        ? 'OpenStreetMap থেকে কাছের নিরাপদ ক্রসিং খোঁজা হচ্ছে…'
+                        : 'Checking OpenStreetMap for nearest safe crossing…'}
+                    </Text>
+                  ) : nearestCrossing ? (
+                    <>
+                      <Text style={[styles.compareNote, { color: theme.text }]}>
+                        {nearestCrossing.name} ·{' '}
+                        {nearestCrossing.distanceMeters < 1000
+                          ? `${nearestCrossing.distanceMeters}m away`
+                          : `${(nearestCrossing.distanceMeters / 1000).toFixed(1)}km away`}
+                      </Text>
+                      <Text
+                        style={{
+                          color: '#34D399',
+                          fontSize: 11,
+                          fontWeight: '700',
+                          marginTop: 4,
+                        }}
+                      >
+                        {language === 'bn'
+                          ? 'নিরাপদ রুট দেখতে ট্যাপ করুন →'
+                          : 'Tap for Safe Route →'}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text style={[styles.compareNote, { color: theme.textSecondary }]}>
+                      {language === 'bn'
+                        ? '১.৫ কিমির মধ্যে ম্যাপড জেব্রা ক্রসিং পাওয়া যায়নি — আলোকিত সিগন্যাল মোড় ব্যবহার করুন।'
+                        : 'No mapped zebra crossing within 1.5 km on OSM — use a well-lit signalized intersection.'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
               </View>
             </View>
           )}
