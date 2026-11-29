@@ -253,6 +253,8 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
     const dangerRingsLayer = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
     let tappedPinMarker = null;
+    let isNavMode = false;
+    let navAutoFollow = false;
 
     // FR-17: Render Dhaka safe zebra crossings vs unsafe footbridge indicators
     function renderCrossingsLayer() {
@@ -483,6 +485,60 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       }
     };
 
+    window.startNavigationCamera = function(lat, lng, bearing) {
+      isNavMode = true;
+      navAutoFollow = true;
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        userMarker.setLatLng([lat, lng]);
+        map.setView([lat, lng], 17, { animate: true });
+      }
+      if (typeof bearing === 'number' && isFinite(bearing) && typeof map.setBearing === 'function') {
+        try {
+          map.setBearing((360 - (bearing % 360)) % 360);
+        } catch (e) {}
+      }
+    };
+
+    window.updateNavigationCamera = function(lat, lng, bearing) {
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        userMarker.setLatLng([lat, lng]);
+      }
+      if (!isNavMode || !navAutoFollow) return;
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        const targetZoom = Math.max(map.getZoom(), 17);
+        map.setView([lat, lng], targetZoom, { animate: true });
+      }
+      if (typeof bearing === 'number' && isFinite(bearing) && typeof map.setBearing === 'function') {
+        try {
+          map.setBearing((360 - (bearing % 360)) % 360);
+        } catch (e) {}
+      }
+    };
+
+    window.recenterNavigationCamera = function(lat, lng, bearing) {
+      if (!isNavMode) return;
+      navAutoFollow = true;
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        userMarker.setLatLng([lat, lng]);
+        map.setView([lat, lng], 17, { animate: true });
+      }
+      if (typeof bearing === 'number' && isFinite(bearing) && typeof map.setBearing === 'function') {
+        try {
+          map.setBearing((360 - (bearing % 360)) % 360);
+        } catch (e) {}
+      }
+    };
+
+    window.stopNavigationCamera = function() {
+      isNavMode = false;
+      navAutoFollow = false;
+      if (typeof map.setBearing === 'function') {
+        try {
+          map.setBearing(0);
+        } catch (e) {}
+      }
+    };
+
     window.setMapTheme = function(isNight, isHighContrast) {
       document.body.classList.toggle('night-mode', !!isNight);
       document.body.classList.toggle('light-mode', !isNight);
@@ -551,6 +607,17 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       });
     };
 
+    map.on('dragstart', function() {
+      if (isNavMode && navAutoFollow) {
+        navAutoFollow = false;
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'navPanned'
+          }));
+        }
+      }
+    });
+
     map.on('moveend', function() {
       const c = map.getCenter();
       if (window.ReactNativeWebView) {
@@ -563,6 +630,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
     });
 
     function postMapTap(latlng) {
+      if (isNavMode) return;
       window.placeTappedPin(latlng.lat, latlng.lng);
       if (window.ReactNativeWebView) {
         window.ReactNativeWebView.postMessage(JSON.stringify({

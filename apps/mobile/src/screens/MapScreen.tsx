@@ -108,6 +108,162 @@ function smallestAngleDiff(a: number, b: number): number {
   return diff > 180 ? 360 - diff : diff;
 }
 
+type NavTurnType = 'straight' | 'left' | 'right' | 'arrive';
+
+interface NavProgress {
+  remainingMeters: number;
+  remainingMin: number;
+  distToRouteMeters: number;
+  distToDestMeters: number;
+  arrived: boolean;
+  turnType: NavTurnType;
+  distToTurnMeters: number;
+  instruction: string;
+  routeBearing: number | null;
+  speechKey: string;
+}
+
+function formatNavDist(meters: number, locale: Language): string {
+  if (meters >= 1000) {
+    const km = (meters / 1000).toFixed(1);
+    return locale === 'bn' ? `${km} কিমি` : `${km} km`;
+  }
+  const rounded = meters < 50 ? Math.max(5, Math.round(meters / 5) * 5) : Math.round(meters / 10) * 10;
+  return locale === 'bn' ? `${rounded} মি` : `${rounded} m`;
+}
+
+function computeNavProgress(
+  coords: [number, number][],
+  userLat: number,
+  userLng: number,
+  isDrive: boolean,
+  locale: Language,
+): NavProgress | null {
+  if (!Array.isArray(coords) || coords.length < 2) return null;
+
+  let nearestIdx = 0;
+  let nearestDist = Infinity;
+  for (let i = 0; i < coords.length; i++) {
+    const d = computeDistanceMeters(userLat, userLng, coords[i][0], coords[i][1]);
+    if (d < nearestDist) {
+      nearestDist = d;
+      nearestIdx = i;
+    }
+  }
+
+  let remainingMeters = 0;
+  for (let i = nearestIdx; i < coords.length - 1; i++) {
+    remainingMeters += computeDistanceMeters(
+      coords[i][0],
+      coords[i][1],
+      coords[i + 1][0],
+      coords[i + 1][1],
+    );
+  }
+  const lastPt = coords[coords.length - 1];
+  const distToDestMeters = computeDistanceMeters(userLat, userLng, lastPt[0], lastPt[1]);
+  const totalRem = Math.max(distToDestMeters, remainingMeters);
+  const arrived = distToDestMeters <= 28 || totalRem <= 25;
+  const remainingMin = arrived
+    ? 0
+    : Math.max(1, Math.round(totalRem / (isDrive ? 380 : 78)));
+
+  let routeBearing: number | null = null;
+  for (let i = nearestIdx; i < coords.length - 1; i++) {
+    const segLen = computeDistanceMeters(
+      coords[i][0],
+      coords[i][1],
+      coords[i + 1][0],
+      coords[i + 1][1],
+    );
+    if (segLen >= 6) {
+      routeBearing = computeBearingDegrees(
+        coords[i][0],
+        coords[i][1],
+        coords[i + 1][0],
+        coords[i + 1][1],
+      );
+      break;
+    }
+  }
+
+  let turnType: NavTurnType = arrived ? 'arrive' : 'straight';
+  let distToTurnMeters = Math.round(totalRem);
+
+  if (!arrived) {
+    let accum = 0;
+    let prevBearing: number | null = null;
+    for (let i = nearestIdx; i < coords.length - 1; i++) {
+      const segLen = computeDistanceMeters(
+        coords[i][0],
+        coords[i][1],
+        coords[i + 1][0],
+        coords[i + 1][1],
+      );
+      if (segLen < 8) {
+        accum += segLen;
+        continue;
+      }
+      const b = computeBearingDegrees(
+        coords[i][0],
+        coords[i][1],
+        coords[i + 1][0],
+        coords[i + 1][1],
+      );
+      if (prevBearing !== null) {
+        const delta = ((b - prevBearing + 540) % 360) - 180;
+        if (Math.abs(delta) >= 35) {
+          turnType = delta > 0 ? 'right' : 'left';
+          distToTurnMeters = Math.max(10, Math.round(accum));
+          break;
+        }
+      }
+      prevBearing = b;
+      accum += segLen;
+    }
+  }
+
+  const distLabel = formatNavDist(distToTurnMeters, locale);
+  let instruction = '';
+  let speechKey = '';
+  if (turnType === 'arrive') {
+    instruction =
+      locale === 'bn' ? 'আপনি গন্তব্যে পৌঁছে গেছেন!' : 'You have arrived!';
+    speechKey = 'arrive';
+  } else if (turnType === 'left') {
+    instruction =
+      locale === 'bn'
+        ? `${distLabel} পর বামে ঘুরুন`
+        : `Turn left in ${distLabel}`;
+    speechKey = `left-${Math.round(distToTurnMeters / 40)}`;
+  } else if (turnType === 'right') {
+    instruction =
+      locale === 'bn'
+        ? `${distLabel} পর ডানে ঘুরুন`
+        : `Turn right in ${distLabel}`;
+    speechKey = `right-${Math.round(distToTurnMeters / 40)}`;
+  } else {
+    instruction =
+      locale === 'bn'
+        ? `${distLabel} সোজা এগিয়ে যান`
+        : `Continue straight for ${distLabel}`;
+    speechKey = `straight-${Math.round(distToTurnMeters / 100)}`;
+  }
+
+  return {
+    remainingMeters: Math.round(totalRem),
+    remainingMin,
+    distToRouteMeters: Math.round(nearestDist),
+    distToDestMeters: Math.round(distToDestMeters),
+    arrived,
+    turnType,
+    distToTurnMeters,
+    instruction,
+    routeBearing,
+    speechKey,
+  };
+}
+
 type ViewMode = 'all' | 'pedestrian_night' | 'driver_biker';
 type CategoryFilter = 'all' | HazardCategory;
 type BottomTab = 'map' | 'alerts' | 'report';
@@ -131,7 +287,14 @@ type MapUiIconName =
   | 'locate'
   | 'git-branch'
   | 'map'
-  | 'notifications';
+  | 'notifications'
+  | 'navigate'
+  | 'volume-on'
+  | 'volume-off'
+  | 'turn-left'
+  | 'turn-right'
+  | 'turn-straight'
+  | 'flag';
 
 function MapUiIcon({
   name,
@@ -328,6 +491,120 @@ function MapUiIcon({
           />
         </Svg>
       );
+    case 'navigate':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M12 3 4.5 20.5 12 16.5l7.5 4L12 3Z"
+            fill={color}
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case 'volume-on':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M11 5 6 9H3v6h3l5 4V5Z"
+            stroke={color}
+            strokeWidth={1.9}
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"
+            stroke={color}
+            strokeWidth={1.9}
+            strokeLinecap="round"
+          />
+        </Svg>
+      );
+    case 'volume-off':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M11 5 6 9H3v6h3l5 4V5Z"
+            stroke={color}
+            strokeWidth={1.9}
+            strokeLinejoin="round"
+          />
+          <Path
+            d="m16 9 5 6M21 9l-5 6"
+            stroke={color}
+            strokeWidth={1.9}
+            strokeLinecap="round"
+          />
+        </Svg>
+      );
+    case 'turn-left':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M15 20v-8a4 4 0 0 0-4-4H5"
+            stroke={color}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Path
+            d="m9 4-4 4 4 4"
+            stroke={color}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case 'turn-right':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M9 20v-8a4 4 0 0 1 4-4h6"
+            stroke={color}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Path
+            d="m15 4 4 4-4 4"
+            stroke={color}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case 'turn-straight':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M12 20V5"
+            stroke={color}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+          />
+          <Path
+            d="m7 9 5-5 5 5"
+            stroke={color}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case 'flag':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M5 21V4m0 0h11l-2 4.5 2 4.5H5"
+            stroke={color}
+            strokeWidth={2.1}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
   }
 }
 
@@ -457,8 +734,20 @@ export default function MapScreen() {
   const [routeOptions, setRouteOptions] = useState<SafeRouteOption[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string>('safest');
   const [routeTargetLabel, setRouteTargetLabel] = useState<string>('');
+  const [routeDestination, setRouteDestination] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
   const [corridorHazardCount, setCorridorHazardCount] = useState<number>(0);
   const [routeLoading, setRouteLoading] = useState<boolean>(false);
+
+  // Live Turn-by-Turn Navigation State
+  const [isNavigating, setIsNavigating] = useState<boolean>(false);
+  const isNavigatingRef = useRef<boolean>(false);
+  const [navVoiceMuted, setNavVoiceMuted] = useState<boolean>(false);
+  const [navPannedAway, setNavPannedAway] = useState<boolean>(false);
+  const lastSpokenNavKeyRef = useRef<string>('');
+  const lastAutoRerouteAtRef = useRef<number>(0);
 
   // Proximity Geofencing & Live Location State
   const [userLocation, setUserLocation] = useState(DHAKA_CENTER);
@@ -959,11 +1248,17 @@ export default function MapScreen() {
   }, [userLocation, mapCenter, hazards, isNighttime, evaluateProximityGeofence]);
 
   const clearSafeRoute = useCallback(() => {
+    setIsNavigating(false);
+    isNavigatingRef.current = false;
+    setNavPannedAway(false);
+    lastSpokenNavKeyRef.current = '';
+    Speech.stop();
     setRouteOptions([]);
     setRouteTargetLabel('');
+    setRouteDestination(null);
     setCorridorHazardCount(0);
     webViewRef.current?.injectJavaScript(
-      'window.clearSafeRoute && window.clearSafeRoute(); true;',
+      'window.stopNavigationCamera && window.stopNavigationCamera(); window.clearSafeRoute && window.clearSafeRoute(); true;',
     );
   }, []);
 
@@ -1038,11 +1333,12 @@ export default function MapScreen() {
 
         setCorridorHazardCount(corridor.length);
         setRouteTargetLabel(targetLabel);
+        setRouteDestination({ latitude: destLat, longitude: destLng });
         setRouteOptions(fetchedOptions);
         setSelectedRouteId(defaultId);
         setSelectedHazardId(null);
 
-        syncRoutesToWebView(fetchedOptions, defaultId, true);
+        syncRoutesToWebView(fetchedOptions, defaultId, !isNavigatingRef.current);
       } finally {
         setRouteLoading(false);
       }
@@ -1590,6 +1886,10 @@ export default function MapScreen() {
     (event: WebViewMessageEvent) => {
       try {
         const msg = JSON.parse(event.nativeEvent.data);
+        if (msg?.type === 'navPanned') {
+          setNavPannedAway(true);
+          return;
+        }
         if (
           msg?.type === 'region' &&
           typeof msg.latitude === 'number' &&
@@ -1597,6 +1897,10 @@ export default function MapScreen() {
         ) {
           setMapCenter({ latitude: msg.latitude, longitude: msg.longitude });
         } else if (msg?.type === 'select' && typeof msg.id === 'string') {
+          if (isNavigatingRef.current) {
+            setSelectedHazardId(msg.id);
+            return;
+          }
           setTappedLocation(null);
           setRouteOptions([]);
           webViewRef.current?.injectJavaScript(
@@ -1608,6 +1912,7 @@ export default function MapScreen() {
           typeof msg.latitude === 'number' &&
           typeof msg.longitude === 'number'
         ) {
+          if (isNavigatingRef.current) return;
           setSelectedHazardId(null);
           setRouteOptions([]);
           webViewRef.current?.injectJavaScript(
@@ -1720,6 +2025,131 @@ export default function MapScreen() {
     return Math.max(0, diffFromFastest, diffFromCorridor);
   }, [safestOption, fastestOption, corridorHazardCount]);
 
+  const activeRouteOption = useMemo(
+    () =>
+      routeOptions.find((r) => r.id === selectedRouteId) ??
+      routeOptions[0] ??
+      null,
+    [routeOptions, selectedRouteId],
+  );
+
+  const navProgress = useMemo(() => {
+    if (!isNavigating || !activeRouteOption) return null;
+    return computeNavProgress(
+      activeRouteOption.coordinates,
+      userLocation.latitude,
+      userLocation.longitude,
+      viewMode === 'driver_biker',
+      locale,
+    );
+  }, [isNavigating, activeRouteOption, userLocation, viewMode, locale]);
+
+  const handleStartNavigation = useCallback(() => {
+    if (!activeRouteOption) return;
+    setSelectedHazardId(null);
+    setSearchDropdownOpen(false);
+    setIsNavigating(true);
+    isNavigatingRef.current = true;
+    setNavPannedAway(false);
+    lastSpokenNavKeyRef.current = '';
+    lastAutoRerouteAtRef.current = Date.now();
+
+    const initialProg = computeNavProgress(
+      activeRouteOption.coordinates,
+      userLocation.latitude,
+      userLocation.longitude,
+      viewMode === 'driver_biker',
+      locale,
+    );
+    const startBearing =
+      userHeadingRef.current ?? initialProg?.routeBearing ?? null;
+    const bearingArg = startBearing !== null ? String(Math.round(startBearing)) : 'null';
+
+    // Show only the selected route during active navigation
+    syncRoutesToWebView([activeRouteOption], activeRouteOption.id, false);
+    webViewRef.current?.injectJavaScript(
+      `window.startNavigationCamera && window.startNavigationCamera(${userLocation.latitude}, ${userLocation.longitude}, ${bearingArg}); true;`,
+    );
+
+    if (!navVoiceMuted && initialProg) {
+      lastSpokenNavKeyRef.current = initialProg.speechKey;
+      Speech.stop();
+      Speech.speak(
+        locale === 'bn'
+          ? `নিরাপদ যাত্রা শুরু হয়েছে। ${initialProg.instruction}`
+          : `Starting safe navigation. ${initialProg.instruction}`,
+        { language: locale === 'bn' ? 'bn-BD' : 'en-US', rate: 0.98 },
+      );
+    }
+  }, [
+    activeRouteOption,
+    userLocation,
+    viewMode,
+    locale,
+    navVoiceMuted,
+    syncRoutesToWebView,
+  ]);
+
+  const handleStopNavigation = useCallback(() => {
+    clearSafeRoute();
+  }, [clearSafeRoute]);
+
+  const handleRecenterNavigation = useCallback(() => {
+    setNavPannedAway(false);
+    const bearing =
+      userHeadingRef.current ?? navProgress?.routeBearing ?? null;
+    const bearingArg = bearing !== null ? String(Math.round(bearing)) : 'null';
+    webViewRef.current?.injectJavaScript(
+      `window.recenterNavigationCamera && window.recenterNavigationCamera(${userLocation.latitude}, ${userLocation.longitude}, ${bearingArg}); true;`,
+    );
+  }, [userLocation, navProgress]);
+
+  // Live navigation camera follow, voice turn updates, and off-route auto-reroute
+  useEffect(() => {
+    if (!isNavigating || !navProgress) return;
+    const bearing = userHeading ?? navProgress.routeBearing ?? null;
+    const bearingArg = bearing !== null ? String(Math.round(bearing)) : 'null';
+    webViewRef.current?.injectJavaScript(
+      `window.updateNavigationCamera && window.updateNavigationCamera(${userLocation.latitude}, ${userLocation.longitude}, ${bearingArg}); true;`,
+    );
+
+    if (!navVoiceMuted && navProgress.speechKey !== lastSpokenNavKeyRef.current) {
+      lastSpokenNavKeyRef.current = navProgress.speechKey;
+      Speech.stop();
+      Speech.speak(navProgress.instruction, {
+        language: locale === 'bn' ? 'bn-BD' : 'en-US',
+        rate: 0.98,
+      });
+    }
+
+    // Auto-reroute if user drifts >55m off the active route (throttled to every 12s)
+    if (
+      !navProgress.arrived &&
+      navProgress.distToRouteMeters > 55 &&
+      routeDestination &&
+      !routeLoading &&
+      Date.now() - lastAutoRerouteAtRef.current > 12000
+    ) {
+      lastAutoRerouteAtRef.current = Date.now();
+      handleFindSafeRoute(
+        routeDestination.latitude,
+        routeDestination.longitude,
+        routeTargetLabel,
+      );
+    }
+  }, [
+    isNavigating,
+    navProgress,
+    userLocation,
+    userHeading,
+    navVoiceMuted,
+    locale,
+    routeDestination,
+    routeTargetLabel,
+    routeLoading,
+    handleFindSafeRoute,
+  ]);
+
   return (
     <View style={[styles.container, { backgroundColor: theme.mapBg }]}>
       <StatusBar
@@ -1739,7 +2169,56 @@ export default function MapScreen() {
         onMessage={handleWebViewMessage}
       />
 
-      {/* Top Header, Search Bar & Category Pills */}
+      {/* Active Turn-by-Turn Navigation Top Banner (replaces Search/Category HUD while navigating) */}
+      {isNavigating && navProgress ? (
+        <View style={[styles.navTopBanner, { top: topInset + 8 }]}>
+          <View style={styles.navTopIconCircle}>
+            <MapUiIcon
+              name={
+                navProgress.turnType === 'left'
+                  ? 'turn-left'
+                  : navProgress.turnType === 'right'
+                    ? 'turn-right'
+                    : navProgress.turnType === 'arrive'
+                      ? 'flag'
+                      : 'turn-straight'
+              }
+              size={24}
+              color="#FFFFFF"
+            />
+          </View>
+          <View style={styles.navTopTextCol}>
+            <Text style={styles.navTopInstruction} numberOfLines={1}>
+              {navProgress.instruction}
+            </Text>
+            <Text style={styles.navTopSub} numberOfLines={1}>
+              {routeLoading
+                ? locale === 'bn'
+                  ? 'নিরাপদ রুট আপডেট হচ্ছে...'
+                  : 'Recalculating safe route...'
+                : `${locale === 'bn' ? 'গন্তব্য: ' : 'Toward '}${routeTargetLabel}`}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.navVoiceBtn}
+            onPress={() => {
+              setNavVoiceMuted((prev) => {
+                const next = !prev;
+                if (next) Speech.stop();
+                return next;
+              });
+            }}
+            activeOpacity={0.8}
+          >
+            <MapUiIcon
+              name={navVoiceMuted ? 'volume-off' : 'volume-on'}
+              size={18}
+              color="#FFFFFF"
+            />
+          </TouchableOpacity>
+        </View>
+      ) : (
+      /* Top Header, Search Bar & Category Pills */
       <View
         style={[
           styles.headerPanel,
@@ -2105,6 +2584,7 @@ export default function MapScreen() {
           })}
         </ScrollView>
       </View>
+      )}
 
       {/* Dismissible Live Proximity Geofencing Danger HUD Banner (FR-18, FR-19, FR-20, FR-21) */}
       {proximityAlert ? (
@@ -2372,7 +2852,12 @@ export default function MapScreen() {
       )}
 
       {/* Right-Side Floating Map Controls (Zoom +, Zoom -, Layers, Locate) */}
-      <View style={[styles.mapControls, { top: topInset + 148 }]}>
+      <View
+        style={[
+          styles.mapControls,
+          { top: isNavigating ? topInset + 96 : topInset + 148 },
+        ]}
+      >
         <TouchableOpacity
           style={[
             styles.mapControlBtn,
@@ -2685,7 +3170,7 @@ export default function MapScreen() {
       </Modal>
 
       {/* Sleek Floating Multi-Route Risk Selector Card (Safest vs Fastest) */}
-      {hasActiveRoutes && !selectedHazard && (
+      {hasActiveRoutes && !selectedHazard && !isNavigating && (
         <View
           style={[
             styles.routeSelectorCard,
@@ -2867,6 +3352,110 @@ export default function MapScreen() {
               );
             })}
           </View>
+
+          <TouchableOpacity
+            style={styles.routeStartBtn}
+            onPress={handleStartNavigation}
+            activeOpacity={0.85}
+          >
+            <MapUiIcon name="navigate" size={16} color="#042F2E" />
+            <Text style={styles.routeStartBtnText}>
+              {locale === 'bn' ? 'যাত্রা শুরু করুন' : 'Start Navigation'}
+            </Text>
+            <View style={styles.routeStartModePill}>
+              <Text style={styles.routeStartModePillText}>
+                {viewMode === 'driver_biker'
+                  ? locale === 'bn'
+                    ? '🏍️ ড্রাইভ'
+                    : '🏍️ Drive'
+                  : locale === 'bn'
+                    ? '🚶 হাঁটা'
+                    : '🚶 Walk'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Active Navigation Recenter Pill (when user pans away from live GPS) */}
+      {isNavigating && navPannedAway && (
+        <TouchableOpacity
+          style={[
+            styles.navRecenterPill,
+            { backgroundColor: theme.surface },
+          ]}
+          onPress={handleRecenterNavigation}
+          activeOpacity={0.85}
+        >
+          <MapUiIcon name="locate" size={16} color="#3B82F6" />
+          <Text style={styles.navRecenterPillText}>
+            {locale === 'bn' ? 'রিসেন্টার' : 'Recenter'}
+          </Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Active Navigation Bottom ETA & Exit HUD */}
+      {isNavigating && navProgress && (
+        <View
+          style={[
+            styles.navBottomCard,
+            {
+              backgroundColor: theme.surface,
+              borderColor: navProgress.arrived ? '#10B981' : theme.borderStrong,
+            },
+          ]}
+        >
+          <View style={styles.navBottomMetricsCol}>
+            <View style={styles.navBottomEtaRow}>
+              <Text style={styles.navBottomEtaText}>
+                {navProgress.arrived
+                  ? locale === 'bn'
+                    ? 'পৌঁছে গেছেন'
+                    : 'Arrived'
+                  : locale === 'bn'
+                    ? `${navProgress.remainingMin} মিনিট`
+                    : `${navProgress.remainingMin} min`}
+              </Text>
+              {!navProgress.arrived && (
+                <Text
+                  style={[
+                    styles.navBottomDistText,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  · {formatNavDist(navProgress.remainingMeters, locale)}
+                </Text>
+              )}
+            </View>
+            <View style={styles.navBottomMetaRow}>
+              <Text
+                style={[
+                  styles.navBottomDestText,
+                  { color: theme.textSecondary },
+                ]}
+                numberOfLines={1}
+              >
+                {viewMode === 'driver_biker' ? '🏍️ ' : '🚶 '}
+                {routeTargetLabel}
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.navExitBtn}
+            onPress={handleStopNavigation}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.navExitBtnText}>
+              {navProgress.arrived
+                ? locale === 'bn'
+                  ? 'সম্পন্ন'
+                  : 'Done'
+                : locale === 'bn'
+                  ? 'শেষ করুন'
+                  : 'Exit'}
+            </Text>
+          </TouchableOpacity>
         </View>
       )}
 
