@@ -160,6 +160,28 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       border: 3px solid #FFFFFF;
       box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.25);
     }
+    .user-loc-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .user-heading-cone {
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      width: 0;
+      height: 0;
+      margin-left: -13px;
+      border-left: 13px solid transparent;
+      border-right: 13px solid transparent;
+      border-bottom: 24px solid rgba(59, 130, 246, 0.42);
+      transform-origin: 13px 28px;
+      display: none;
+      pointer-events: none;
+    }
     @keyframes dangerPulse {
       0% { stroke-opacity: 0.9; fill-opacity: 0.22; }
       50% { stroke-opacity: 0.45; fill-opacity: 0.08; }
@@ -193,6 +215,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
 <body class="night-mode">
   <div id="map"></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
   <script>
     const CATEGORY_META = ${JSON.stringify(CATEGORY_META)};
     const DHAKA_CROSSINGS = ${JSON.stringify(DHAKA_CROSSINGS)};
@@ -201,7 +224,11 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       center: [${DHAKA_CENTER.latitude}, ${DHAKA_CENTER.longitude}],
       zoom: 13,
       zoomControl: false,
-      attributionControl: true
+      attributionControl: true,
+      rotate: true,
+      touchRotate: true,
+      shiftKeyRotate: true,
+      rotateControl: false
     });
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -211,9 +238,9 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
 
     const userDotIcon = L.divIcon({
       className: '',
-      iconSize: [18, 18],
-      iconAnchor: [9, 9],
-      html: '<div class="current-loc-dot"></div>'
+      iconSize: [44, 44],
+      iconAnchor: [22, 22],
+      html: '<div class="user-loc-wrap"><div id="user-heading-cone" class="user-heading-cone"></div><div class="current-loc-dot"></div></div>'
     });
     const userMarker = L.marker([${DHAKA_CENTER.latitude}, ${DHAKA_CENTER.longitude}], {
       icon: userDotIcon,
@@ -433,9 +460,18 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       }
     };
 
-    window.updateUserLocation = function(lat, lng) {
+    window.updateUserLocation = function(lat, lng, heading) {
       if (typeof lat === 'number' && typeof lng === 'number') {
         userMarker.setLatLng([lat, lng]);
+      }
+      var cone = document.getElementById('user-heading-cone');
+      if (cone) {
+        if (typeof heading === 'number' && isFinite(heading)) {
+          cone.style.display = 'block';
+          cone.style.transform = 'rotate(' + heading + 'deg)';
+        } else {
+          cone.style.display = 'none';
+        }
       }
     };
 

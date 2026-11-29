@@ -87,6 +87,27 @@ function isDeviceNightHours(): boolean {
   return hour >= 18 || hour < 6;
 }
 
+function computeBearingDegrees(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const toDeg = (r: number) => (r * 180) / Math.PI;
+  const dLon = toRad(lon2 - lon1);
+  const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+  const x =
+    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+function smallestAngleDiff(a: number, b: number): number {
+  const diff = Math.abs(a - b) % 360;
+  return diff > 180 ? 360 - diff : diff;
+}
+
 type ViewMode = 'all' | 'pedestrian_night' | 'driver_biker';
 type CategoryFilter = 'all' | HazardCategory;
 type BottomTab = 'map' | 'alerts' | 'report';
@@ -441,6 +462,8 @@ export default function MapScreen() {
 
   // Proximity Geofencing & Live Location State
   const [userLocation, setUserLocation] = useState(DHAKA_CENTER);
+  const [userHeading, setUserHeading] = useState<number | null>(null);
+  const userHeadingRef = useRef<number | null>(null);
   const [gpsAccuracyMeters, setGpsAccuracyMeters] = useState<number | null>(
     null,
   );
@@ -618,12 +641,14 @@ export default function MapScreen() {
 
       const candidateHazards = hazardList.filter((h) => {
         if (h.status === 'resolved' || h.status === 'expired') return false;
-        const isHighSeverity =
-          h.severity === 'Critical' || (h.severity as string) === 'High';
+        const isAlertableSeverity =
+          h.severity === 'Critical' ||
+          (h.severity as string) === 'High' ||
+          h.severity === 'Medium';
         const isNightCategory =
           nightWindowActive &&
           (h.category === 'unlit_alley' || h.category === 'unsafe_footbridge');
-        return isHighSeverity || isNightCategory;
+        return isAlertableSeverity || isNightCategory;
       });
 
       let chosen: HazardRecord | null = null;
@@ -631,16 +656,33 @@ export default function MapScreen() {
       let chosenIsNightPriority = false;
       let bestScore = Number.POSITIVE_INFINITY;
 
+      const currentHeading = userHeadingRef.current;
+
       for (const h of candidateHazards) {
         const d = computeDistanceMeters(lat, lng, h.latitude, h.longitude);
         if (d > PROXIMITY_RADIUS_METERS) continue;
 
+        // If the user is actively moving with a known heading, ignore hazards BEHIND them
+        if (!forceNotify && currentHeading !== null && d > 18) {
+          const bearingToHazard = computeBearingDegrees(
+            lat,
+            lng,
+            h.latitude,
+            h.longitude,
+          );
+          if (smallestAngleDiff(currentHeading, bearingToHazard) > 100) {
+            continue;
+          }
+        }
+
         const isNightPriority =
           nightWindowActive &&
           (h.category === 'unlit_alley' || h.category === 'unsafe_footbridge');
-        // Elevate night-priority hazards (unlit alleys & nighttime footbridges)
-        // when multiple hazards fall inside the 100m geofence
-        const priorityScore = isNightPriority ? d - 40 : d;
+        const isHighSev =
+          h.severity === 'Critical' || (h.severity as string) === 'High';
+        // Prioritize Critical & night-priority hazards when multiple fall inside 100m
+        const priorityScore =
+          d - (isNightPriority ? 40 : 0) - (isHighSev ? 25 : 0);
 
         if (priorityScore < bestScore) {
           bestScore = priorityScore;
@@ -724,8 +766,8 @@ export default function MapScreen() {
         sub = await Location.watchPositionAsync(
           {
             accuracy: Location.Accuracy.High,
-            distanceInterval: 20,
-            timeInterval: 10000,
+            distanceInterval: 10,
+            timeInterval: 3000,
           },
           (loc) => {
             if (!mounted) return;
@@ -749,11 +791,9 @@ export default function MapScreen() {
               }
             }
 
-            // Strong indoor GPS anti-jitter filter:
-            // When stationary (speed < 0.8 m/s), require 2 consecutive fixes near the new
-            // location (> 40m away with good accuracy <= 30m) so Wi-Fi/cell jumps never
-            // make the blue dot dance around indoors.
+            // Strong indoor GPS anti-jitter filter when stationary; fast updates when moving
             const prev = lastGoodGpsRef.current;
+            let computedHeading: number | null = userHeadingRef.current;
             if (prev) {
               const jumpMeters = computeDistanceMeters(
                 prev.latitude,
@@ -782,17 +822,41 @@ export default function MapScreen() {
                   pendingGpsMoveRef.current = nextCoords;
                   return;
                 }
-              } else if (jumpMeters < Math.max(15, acc * 0.6)) {
-                return;
+              } else {
+                if (jumpMeters < Math.max(8, acc * 0.45)) {
+                  return;
+                }
+                if (
+                  typeof loc.coords.heading === 'number' &&
+                  loc.coords.heading >= 0 &&
+                  loc.coords.heading <= 360
+                ) {
+                  computedHeading = Math.round(loc.coords.heading);
+                } else if (jumpMeters >= 10) {
+                  computedHeading = Math.round(
+                    computeBearingDegrees(
+                      prev.latitude,
+                      prev.longitude,
+                      nextCoords.latitude,
+                      nextCoords.longitude,
+                    ),
+                  );
+                }
               }
             }
 
             pendingGpsMoveRef.current = null;
             lastGoodGpsRef.current = { ...nextCoords, accuracy: acc };
+            if (computedHeading !== null) {
+              userHeadingRef.current = computedHeading;
+              setUserHeading(computedHeading);
+            }
             setUserLocation(nextCoords);
             setHasRealGpsFix(true);
+            const headingArg =
+              computedHeading !== null ? String(computedHeading) : 'null';
             webViewRef.current?.injectJavaScript(
-              `window.updateUserLocation && window.updateUserLocation(${nextCoords.latitude}, ${nextCoords.longitude}); true;`,
+              `window.updateUserLocation && window.updateUserLocation(${nextCoords.latitude}, ${nextCoords.longitude}, ${headingArg}); true;`,
             );
           },
         );
@@ -956,12 +1020,15 @@ export default function MapScreen() {
       );
 
       try {
+        const travelMode: 'walk' | 'drive' =
+          viewMode === 'driver_biker' ? 'drive' : 'walk';
         const fetchedOptions = await fetchSafeRoutes(
           startLat,
           startLng,
           destLat,
           destLng,
           hazards,
+          travelMode,
         );
 
         const defaultId =
@@ -980,7 +1047,7 @@ export default function MapScreen() {
         setRouteLoading(false);
       }
     },
-    [userLocation, hazards, syncRoutesToWebView],
+    [userLocation, hazards, viewMode, syncRoutesToWebView],
   );
 
   const handleAuthSuccess = useCallback(
@@ -1474,19 +1541,27 @@ export default function MapScreen() {
         h.latitude,
         h.longitude,
       );
-      const distFromCenter = computeDistanceMeters(
-        mapCenter.latitude,
-        mapCenter.longitude,
-        h.latitude,
-        h.longitude,
-      );
-      const minDist = Math.min(distFromUser, distFromCenter);
-      if (minDist <= 2000 && (!best || minDist < best.distanceMeters)) {
-        best = { hazard: h, distanceMeters: minDist };
+      if (distFromUser > 2000) continue;
+
+      // If the user is moving with a known heading, NEVER alert on choke-points BEHIND them
+      if (userHeading !== null && distFromUser > 25) {
+        const bearingToChoke = computeBearingDegrees(
+          userLocation.latitude,
+          userLocation.longitude,
+          h.latitude,
+          h.longitude,
+        );
+        if (smallestAngleDiff(userHeading, bearingToChoke) > 95) {
+          continue;
+        }
+      }
+
+      if (!best || distFromUser < best.distanceMeters) {
+        best = { hazard: h, distanceMeters: distFromUser };
       }
     }
     return best;
-  }, [viewMode, hazards, userLocation, mapCenter]);
+  }, [viewMode, hazards, userLocation, userHeading]);
 
   useEffect(() => {
     if (!webViewReady || !webViewRef.current) return;

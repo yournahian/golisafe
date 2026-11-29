@@ -477,14 +477,17 @@ export async function fetchSafeRoutes(
   endLat: number,
   endLng: number,
   activeHazards: HazardRecord[] = [],
+  mode: 'walk' | 'drive' = 'walk',
 ): Promise<SafeRouteOption[]> {
+  const osrmProfile = mode === 'drive' ? 'driving' : 'foot';
   // 1. Primary: Backend risk-weighted safe routing endpoint
   try {
     const query =
       `startLat=${encodeURIComponent(String(startLat))}` +
       `&startLng=${encodeURIComponent(String(startLng))}` +
       `&endLat=${encodeURIComponent(String(endLat))}` +
-      `&endLng=${encodeURIComponent(String(endLng))}`;
+      `&endLng=${encodeURIComponent(String(endLng))}` +
+      `&mode=${encodeURIComponent(mode)}`;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6500);
@@ -545,7 +548,7 @@ export async function fetchSafeRoutes(
 
   try {
     const osrmUrl =
-      `https://router.project-osrm.org/route/v1/foot/` +
+      `https://router.project-osrm.org/route/v1/${osrmProfile}/` +
       `${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&alternatives=true`;
     const response = await fetch(osrmUrl);
     if (response.ok) {
@@ -607,8 +610,11 @@ export async function fetchSafeRoutes(
 
     const nearOffset = 0.0008;
     const midOffset = Math.min(0.002, Math.max(0.0015, len * 0.45));
-    const wrapPerp = 0.0009;
-    const wrapFwd = 0.0015;
+    const wideOffset = 0.0029;
+    const wrapPerp = 0.0011;
+    const wrapFwd = 0.0016;
+    const midLat = (startLat + endLat) / 2;
+    const midLng = (startLng + endLng) / 2;
 
     const viaPoints: Array<[number, number]> = [
       [
@@ -628,6 +634,14 @@ export async function fetchSafeRoutes(
         Number((anchorLng - perpLngUnit * midOffset).toFixed(6)),
       ],
       [
+        Number((midLat + perpLatUnit * wideOffset).toFixed(6)),
+        Number((midLng + perpLngUnit * wideOffset).toFixed(6)),
+      ],
+      [
+        Number((midLat - perpLatUnit * wideOffset).toFixed(6)),
+        Number((midLng - perpLngUnit * wideOffset).toFixed(6)),
+      ],
+      [
         Number((endLat + perpLatUnit * wrapPerp + fwdLat * wrapFwd).toFixed(6)),
         Number((endLng + perpLngUnit * wrapPerp + fwdLng * wrapFwd).toFixed(6)),
       ],
@@ -641,7 +655,7 @@ export async function fetchSafeRoutes(
       viaPoints.map(async ([vLat, vLng]) => {
         try {
           const viaUrl =
-            `https://router.project-osrm.org/route/v1/foot/` +
+            `https://router.project-osrm.org/route/v1/${osrmProfile}/` +
             `${startLng},${startLat};${vLng},${vLat};${endLng},${endLat}?overview=full&geometries=geojson`;
           const resp = await fetch(viaUrl);
           if (!resp.ok) return null;

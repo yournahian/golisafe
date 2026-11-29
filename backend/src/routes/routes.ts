@@ -195,8 +195,8 @@ function evaluateRouteRisk(
       ? haversineDistanceMeters(hazard.latitude, hazard.longitude, startPt[0], startPt[1])
       : 99999;
 
-    // Only skip if user tapped literally ON top of the hazard (< 4m)
-    if (distToEnd < 4 || distToStart < 4) {
+    // Only skip if user tapped literally ON top of the hazard (< 6m)
+    if (distToEnd < 6 || distToStart < 6) {
       continue;
     }
 
@@ -212,10 +212,8 @@ function evaluateRouteRisk(
 
     // Tight street-level direct hit (<= 22m): catches hazards on the road or sidewalk/GPS-offset
     // beside the traversed street, while ignoring hazards 26m+ inside separate side alleys.
-    // If hazard is near start/end (< 26m), only count as a hit when the route actually
-    // walks CLOSER to (i.e. crosses over) the hazard than the endpoint itself!
-    const crossesNearEnd = distToEnd < 26 ? minDistance < distToEnd - 3 : true;
-    const crossesNearStart = distToStart < 26 ? minDistance < distToStart - 3 : true;
+    const crossesNearEnd = distToEnd < 24 ? minDistance < distToEnd - 2 : true;
+    const crossesNearStart = distToStart < 24 ? minDistance < distToStart - 2 : true;
 
     if (minDistance <= 22 && crossesNearEnd && crossesNearStart) {
       hazardsNearRoute++;
@@ -247,7 +245,8 @@ async function fetchOsrmViaRoute(
   viaLng: number,
   eLat: number,
   eLng: number,
-  activeHazards: HazardRecord[]
+  activeHazards: HazardRecord[],
+  osrmProfile: 'foot' | 'driving' = 'foot'
 ): Promise<{
   coordinates: Array<[number, number]>;
   distanceMeters: number;
@@ -256,7 +255,7 @@ async function fetchOsrmViaRoute(
   hazardsNearRoute: number;
 } | null> {
   try {
-    const url = `https://router.project-osrm.org/route/v1/foot/${sLng},${sLat};${viaLng},${viaLat};${eLng},${eLat}?overview=full&geometries=geojson`;
+    const url = `https://router.project-osrm.org/route/v1/${osrmProfile}/${sLng},${sLat};${viaLng},${viaLat};${eLng},${eLat}?overview=full&geometries=geojson`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5000);
     const resp = await fetch(url, { signal: controller.signal });
@@ -276,7 +275,7 @@ async function fetchOsrmViaRoute(
     const durationSeconds =
       typeof rawRoute.duration === 'number'
         ? Math.round(rawRoute.duration)
-        : Math.round(distanceMeters / 1.3);
+        : Math.round(distanceMeters / (osrmProfile === 'driving' ? 6.5 : 1.3));
     const { riskScore, hazardsNearRoute } = evaluateRouteRisk(
       coords,
       activeHazards
@@ -296,8 +295,8 @@ async function fetchOsrmViaRoute(
 /**
  * Generates real street-following side-street and block-wrap bypass routes via OSRM
  * ONLY when all direct routes hit a hazard (riskScore > 0).
- * Tests multiple perpendicular offsets (~85m, ~165m) plus far-side block-wrap corners
- * around the blocking hazard so dense Dhaka parallel alleys (like Shonir Akhra) are found.
+ * Tests narrow alley offsets (~85m), medium offsets (~170m), wide Dhanmondi/Gulshan
+ * grid offsets (~310m), plus far-side block-wrap corners around the blocking hazard.
  */
 async function generateRealStreetDetours(
   sLat: number,
@@ -305,7 +304,8 @@ async function generateRealStreetDetours(
   eLat: number,
   eLng: number,
   activeHazards: HazardRecord[],
-  blockingHazards: HazardRecord[] = []
+  blockingHazards: HazardRecord[] = [],
+  osrmProfile: 'foot' | 'driving' = 'foot'
 ): Promise<
   Array<{
     coordinates: Array<[number, number]>;
@@ -323,6 +323,8 @@ async function generateRealStreetDetours(
     blockingHazards.length > 0
       ? blockingHazards[0].longitude
       : (sLng + eLng) / 2;
+  const midLat = (sLat + eLat) / 2;
+  const midLng = (sLng + eLng) / 2;
 
   const dLat = eLat - sLat;
   const dLng = eLng - sLng;
@@ -332,13 +334,14 @@ async function generateRealStreetDetours(
   const perpLatUnit = -fwdLng;
   const perpLngUnit = fwdLat;
 
-  const nearOffset = 0.0008; // ~85m (adjacent parallel goli)
-  const midOffset = Math.min(0.002, Math.max(0.0015, len * 0.45)); // ~165m
-  const wrapPerp = 0.0009; // ~95m sideways off the blocked alley
-  const wrapFwd = 0.0015; // ~165m past destination to catch eastern/far connector street
+  const nearOffset = 0.0008; // ~85m (narrow parallel goli)
+  const midOffset = Math.min(0.002, Math.max(0.0015, len * 0.45)); // ~170m
+  const wideOffset = 0.0029; // ~310m (Dhanmondi / Gulshan wide parallel road)
+  const wrapPerp = 0.0011; // ~115m sideways off the blocked street
+  const wrapFwd = 0.0016; // ~175m past destination to enter from far side
 
   const viaPoints: Array<[number, number]> = [
-    // Adjacent parallel street left/right of blocking hazard
+    // Adjacent narrow parallel goli left/right of blocking hazard
     [
       Number((anchorLat + perpLatUnit * nearOffset).toFixed(6)),
       Number((anchorLng + perpLngUnit * nearOffset).toFixed(6)),
@@ -347,7 +350,7 @@ async function generateRealStreetDetours(
       Number((anchorLat - perpLatUnit * nearOffset).toFixed(6)),
       Number((anchorLng - perpLngUnit * nearOffset).toFixed(6)),
     ],
-    // Wider parallel street left/right
+    // Medium parallel street left/right
     [
       Number((anchorLat + perpLatUnit * midOffset).toFixed(6)),
       Number((anchorLng + perpLngUnit * midOffset).toFixed(6)),
@@ -356,7 +359,16 @@ async function generateRealStreetDetours(
       Number((anchorLat - perpLatUnit * midOffset).toFixed(6)),
       Number((anchorLng - perpLngUnit * midOffset).toFixed(6)),
     ],
-    // Far-side block-wrap corners (enters destination from opposite end of the alley)
+    // Wide grid parallel corridor (e.g. Dhanmondi Road 11A / 10A)
+    [
+      Number((midLat + perpLatUnit * wideOffset).toFixed(6)),
+      Number((midLng + perpLngUnit * wideOffset).toFixed(6)),
+    ],
+    [
+      Number((midLat - perpLatUnit * wideOffset).toFixed(6)),
+      Number((midLng - perpLngUnit * wideOffset).toFixed(6)),
+    ],
+    // Far-side block-wrap corners (enters destination from opposite end of street)
     [
       Number((eLat + perpLatUnit * wrapPerp + fwdLat * wrapFwd).toFixed(6)),
       Number((eLng + perpLngUnit * wrapPerp + fwdLng * wrapFwd).toFixed(6)),
@@ -369,7 +381,16 @@ async function generateRealStreetDetours(
 
   const results = await Promise.all(
     viaPoints.map(([vLat, vLng]) =>
-      fetchOsrmViaRoute(sLat, sLng, vLat, vLng, eLat, eLng, activeHazards)
+      fetchOsrmViaRoute(
+        sLat,
+        sLng,
+        vLat,
+        vLng,
+        eLat,
+        eLng,
+        activeHazards,
+        osrmProfile
+      )
     )
   );
 
@@ -402,8 +423,11 @@ router.get('/safe', async (req: Request, res: Response) => {
     });
   }
 
+  const osrmProfile: 'foot' | 'driving' =
+    String(req.query.mode || '').toLowerCase() === 'drive' ? 'driving' : 'foot';
+
   const activeHazards = await getActiveHazards();
-  const osrmUrl = `https://router.project-osrm.org/route/v1/foot/${sLng},${sLat};${eLng},${eLat}?overview=full&geometries=geojson&alternatives=true`;
+  const osrmUrl = `https://router.project-osrm.org/route/v1/${osrmProfile}/${sLng},${sLat};${eLng},${eLat}?overview=full&geometries=geojson&alternatives=true`;
 
   let evaluatedRoutes: Array<{
     coordinates: Array<[number, number]>;
@@ -473,7 +497,8 @@ router.get('/safe', async (req: Request, res: Response) => {
       eLat,
       eLng,
       activeHazards,
-      blockingHazardsForDetour
+      blockingHazardsForDetour,
+      osrmProfile
     );
     evaluatedRoutes.push(...streetDetours);
   }
