@@ -225,6 +225,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       zoom: 13,
       zoomControl: false,
       attributionControl: true,
+      preferCanvas: true,
       rotate: true,
       touchRotate: true,
       shiftKeyRotate: true,

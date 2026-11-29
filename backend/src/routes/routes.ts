@@ -57,6 +57,22 @@ function computePolylineDistanceMeters(coords: Array<[number, number]>): number 
   return Math.round(total);
 }
 
+const EPHEMERAL_CATEGORIES = new Set(['waterlogging', 'extortion_spot']);
+
+function isHazardActiveForRouting(h: HazardRecord, now: number): boolean {
+  if (h.status === 'resolved' || (h.status as any) === 'expired') {
+    return false;
+  }
+  // Only ephemeral hazards (waterlogging, extortion_spot) auto-expire by expires_at.
+  // Structural hazards (pothole_manhole, unlit_alley, unsafe_footbridge) remain active
+  // until crowd-resolved, matching GET /api/hazards and the map display.
+  if (EPHEMERAL_CATEGORIES.has(h.category) && h.expires_at) {
+    const exp = new Date(h.expires_at).getTime();
+    if (!isNaN(exp) && exp < now) return false;
+  }
+  return h.status === 'active' || h.status === 'crowd_verified' || (h.status as any) === 'verified';
+}
+
 /**
  * Fetches active hazards from Supabase or returns in-memory mock fallback.
  */
@@ -70,33 +86,19 @@ async function getActiveHazards(): Promise<HazardRecord[]> {
         .select(
           'id, category, severity, latitude, longitude, landmark_context, sub_tag, status, created_at, confirmations, resolved_count, expires_at'
         )
-        .in('status', ['active', 'crowd_verified']);
+        .in('status', ['active', 'crowd_verified', 'verified']);
 
       if (!error && Array.isArray(data)) {
-        return (data as HazardRecord[]).filter((h) => {
-          if (h.status === 'resolved' || (h.status as any) === 'expired') {
-            return false;
-          }
-          if (h.expires_at) {
-            const exp = new Date(h.expires_at).getTime();
-            if (!isNaN(exp) && exp < now) return false;
-          }
-          return true;
-        });
+        return (data as HazardRecord[]).filter((h) =>
+          isHazardActiveForRouting(h, now)
+        );
       }
     }
   } catch {
     // ignore and fallback
   }
 
-  return DEFAULT_MOCK_HAZARDS.filter((h) => {
-    if (h.status === 'resolved' || (h.status as any) === 'expired') return false;
-    if (h.expires_at) {
-      const exp = new Date(h.expires_at).getTime();
-      if (!isNaN(exp) && exp < now) return false;
-    }
-    return h.status === 'active' || h.status === 'crowd_verified';
-  });
+  return DEFAULT_MOCK_HAZARDS.filter((h) => isHazardActiveForRouting(h, now));
 }
 
 /**
