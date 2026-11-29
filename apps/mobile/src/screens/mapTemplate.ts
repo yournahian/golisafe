@@ -12,6 +12,17 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       width: 100%;
       height: 100%;
       background: #E9E2D9;
+      position: relative;
+      overflow: hidden;
+    }
+    #route-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 401;
     }
     body.night-mode, body.night-mode #map {
       background: #0B1120;
@@ -246,6 +257,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
 </head>
 <body class="night-mode">
   <div id="map"></div>
+  <canvas id="route-canvas"></canvas>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
   <script>
@@ -257,6 +269,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       zoom: 13,
       zoomControl: false,
       attributionControl: true,
+      zoomAnimation: false,
       preferCanvas: true,
       rotate: true,
       touchRotate: true,
@@ -290,18 +303,61 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       zIndexOffset: 1000
     }).addTo(map);
 
-    const routeRenderer = L.canvas({ padding: 0.6 });
-    routeRenderer._updateTransform = function() {
-      if (this._map) this._update();
-    };
-    routeRenderer._onAnimZoom = function() {
-      if (this._map) this._update();
-    };
+    const routeCanvas = document.getElementById('route-canvas');
+    const routeCtx = routeCanvas ? routeCanvas.getContext('2d') : null;
+    let activeRouteSpecs = [];
+
+    function resizeRouteCanvas() {
+      if (!routeCanvas) return;
+      var dpr = window.devicePixelRatio || 1;
+      var w = window.innerWidth || 1;
+      var h = window.innerHeight || 1;
+      if (routeCanvas.width !== Math.round(w * dpr) || routeCanvas.height !== Math.round(h * dpr)) {
+        routeCanvas.width = Math.round(w * dpr);
+        routeCanvas.height = Math.round(h * dpr);
+      }
+    }
+
+    function drawRouteCanvas() {
+      if (!routeCanvas || !routeCtx) return;
+      resizeRouteCanvas();
+      var dpr = window.devicePixelRatio || 1;
+      routeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      routeCtx.clearRect(0, 0, routeCanvas.width / dpr, routeCanvas.height / dpr);
+      if (!Array.isArray(activeRouteSpecs) || activeRouteSpecs.length === 0) return;
+
+      activeRouteSpecs.forEach(function(spec) {
+        if (!Array.isArray(spec.coords) || spec.coords.length < 2) return;
+        routeCtx.save();
+        routeCtx.beginPath();
+        for (var i = 0; i < spec.coords.length; i++) {
+          var pt = map.latLngToContainerPoint(spec.coords[i]);
+          if (i === 0) {
+            routeCtx.moveTo(pt.x, pt.y);
+          } else {
+            routeCtx.lineTo(pt.x, pt.y);
+          }
+        }
+        routeCtx.strokeStyle = spec.color;
+        routeCtx.lineWidth = spec.weight;
+        routeCtx.globalAlpha = spec.opacity;
+        routeCtx.lineCap = 'round';
+        routeCtx.lineJoin = 'round';
+        if (Array.isArray(spec.dash) && spec.dash.length > 0) {
+          routeCtx.setLineDash(spec.dash);
+        } else {
+          routeCtx.setLineDash([]);
+        }
+        routeCtx.stroke();
+        routeCtx.restore();
+      });
+    }
+
+    window.addEventListener('resize', drawRouteCanvas);
 
     const hazardLayer = L.layerGroup().addTo(map);
     const crossingsLayer = L.layerGroup().addTo(map);
     const dangerRingsLayer = L.layerGroup().addTo(map);
-    const routeLayer = L.layerGroup().addTo(map);
     let tappedPinMarker = null;
     let isNavMode = false;
     let navAutoFollow = false;
@@ -330,10 +386,8 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       }
     }
 
-    map.on('rotate zoom move', function() {
-      if (routeRenderer && routeRenderer._map && routeRenderer._update) {
-        routeRenderer._update();
-      }
+    map.on('rotate zoom move moveend zoomend viewreset resize', function() {
+      drawRouteCanvas();
       updateUserOrientationVisual();
     });
 
@@ -438,44 +492,40 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
     };
 
     window.clearSafeRoute = function() {
-      routeLayer.clearLayers();
+      activeRouteSpecs = [];
+      drawRouteCanvas();
     };
 
     window.renderSafeRoute = function(coords) {
-      routeLayer.clearLayers();
-      if (!Array.isArray(coords) || coords.length < 2) return;
+      activeRouteSpecs = [];
+      if (!Array.isArray(coords) || coords.length < 2) {
+        drawRouteCanvas();
+        return;
+      }
 
-      L.polyline(coords, {
-        renderer: routeRenderer,
-        color: '#34D399',
-        weight: 11,
-        opacity: 0.28,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(routeLayer);
-
-      const mainLine = L.polyline(coords, {
-        renderer: routeRenderer,
-        color: '#10B981',
-        weight: 6,
-        opacity: 0.95,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(routeLayer);
+      activeRouteSpecs = [
+        { coords: coords, color: '#34D399', weight: 12, opacity: 0.28 },
+        { coords: coords, color: '#10B981', weight: 6, opacity: 0.95 }
+      ];
+      drawRouteCanvas();
 
       try {
-        map.fitBounds(mainLine.getBounds(), {
+        map.fitBounds(L.latLngBounds(coords), {
           paddingTopLeft: [48, 175],
           paddingBottomRight: [48, 250],
           maxZoom: 16,
-          animate: true
+          animate: false
         });
+        drawRouteCanvas();
       } catch (e) {}
     };
 
     window.renderRouteOptions = function(routes, selectedId, shouldFitBounds) {
-      routeLayer.clearLayers();
-      if (!Array.isArray(routes) || routes.length === 0) return;
+      activeRouteSpecs = [];
+      if (!Array.isArray(routes) || routes.length === 0) {
+        drawRouteCanvas();
+        return;
+      }
 
       const allLatLngs = [];
 
@@ -492,15 +542,13 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           ? '#10B981'
           : (route.riskScore > 0 ? '#F59E0B' : '#3B82F6');
 
-        L.polyline(route.coordinates, {
-          renderer: routeRenderer,
+        activeRouteSpecs.push({
+          coords: route.coordinates,
           color: altColor,
           weight: 4,
-          opacity: 0.45,
-          dashArray: '8 6',
-          lineCap: 'round',
-          lineJoin: 'round'
-        }).addTo(routeLayer);
+          opacity: 0.5,
+          dash: [8, 6]
+        });
       });
 
       // Second pass: draw active selected route on top with glow
@@ -517,23 +565,19 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           ? '#34D399'
           : (selectedRoute.riskScore > 0 ? '#FBBF24' : '#60A5FA');
 
-        L.polyline(selectedRoute.coordinates, {
-          renderer: routeRenderer,
+        activeRouteSpecs.push({
+          coords: selectedRoute.coordinates,
           color: glowColor,
           weight: 12,
-          opacity: 0.28,
-          lineCap: 'round',
-          lineJoin: 'round'
-        }).addTo(routeLayer);
+          opacity: 0.28
+        });
 
-        L.polyline(selectedRoute.coordinates, {
-          renderer: routeRenderer,
+        activeRouteSpecs.push({
+          coords: selectedRoute.coordinates,
           color: mainColor,
           weight: 6,
-          opacity: 0.96,
-          lineCap: 'round',
-          lineJoin: 'round'
-        }).addTo(routeLayer);
+          opacity: 0.96
+        });
       }
 
       if (shouldFitBounds && allLatLngs.length >= 2) {
@@ -543,10 +587,11 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
             paddingTopLeft: [48, 185],
             paddingBottomRight: [48, 275],
             maxZoom: 16,
-            animate: true
+            animate: false
           });
         } catch (e) {}
       }
+      drawRouteCanvas();
     };
 
     window.updateUserHeading = function(heading) {
