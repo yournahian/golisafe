@@ -153,34 +153,66 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       transform: rotate(45deg);
     }
     .current-loc-dot {
+      position: relative;
+      z-index: 2;
       width: 18px;
       height: 18px;
       border-radius: 50%;
       background: #2563EB;
       border: 3px solid #FFFFFF;
-      box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.25);
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.24);
     }
     .user-loc-wrap {
       position: relative;
-      width: 44px;
-      height: 44px;
+      width: 76px;
+      height: 76px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .user-heading-cone {
       position: absolute;
-      top: -6px;
-      left: 50%;
-      width: 0;
-      height: 0;
-      margin-left: -13px;
-      border-left: 13px solid transparent;
-      border-right: 13px solid transparent;
-      border-bottom: 24px solid rgba(59, 130, 246, 0.42);
-      transform-origin: 13px 28px;
+      top: 0;
+      left: 0;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: conic-gradient(
+        from -32deg at 50% 50%,
+        rgba(59, 130, 246, 0.0) 0deg,
+        rgba(59, 130, 246, 0.48) 24deg,
+        rgba(59, 130, 246, 0.56) 32deg,
+        rgba(59, 130, 246, 0.48) 40deg,
+        rgba(59, 130, 246, 0.0) 64deg,
+        transparent 64deg
+      );
+      -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,1) 18%, rgba(0,0,0,0) 70%);
+      mask-image: radial-gradient(circle, rgba(0,0,0,1) 18%, rgba(0,0,0,0) 70%);
+      transform-origin: 50% 50%;
       display: none;
       pointer-events: none;
+      z-index: 1;
+    }
+    .user-nav-puck {
+      position: relative;
+      z-index: 3;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, 0.92);
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.45), 0 0 0 6px rgba(59, 130, 246, 0.28);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transform-origin: 50% 50%;
+    }
+    .user-loc-wrap.nav-active .current-loc-dot,
+    .user-loc-wrap.nav-active .user-heading-cone {
+      display: none !important;
+    }
+    .user-loc-wrap.nav-active .user-nav-puck {
+      display: flex;
     }
     @keyframes dangerPulse {
       0% { stroke-opacity: 0.9; fill-opacity: 0.22; }
@@ -239,14 +271,32 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
 
     const userDotIcon = L.divIcon({
       className: '',
-      iconSize: [44, 44],
-      iconAnchor: [22, 22],
-      html: '<div class="user-loc-wrap"><div id="user-heading-cone" class="user-heading-cone"></div><div class="current-loc-dot"></div></div>'
+      iconSize: [76, 76],
+      iconAnchor: [38, 38],
+      html:
+        '<div id="user-loc-wrap" class="user-loc-wrap">' +
+          '<div id="user-heading-cone" class="user-heading-cone"></div>' +
+          '<div class="current-loc-dot"></div>' +
+          '<div id="user-nav-puck" class="user-nav-puck">' +
+            '<svg width="22" height="22" viewBox="0 0 24 24" fill="none">' +
+              '<path d="M12 3L4.5 19.5L12 15.8L19.5 19.5L12 3Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>' +
+            '</svg>' +
+          '</div>' +
+        '</div>'
     });
     const userMarker = L.marker([${DHAKA_CENTER.latitude}, ${DHAKA_CENTER.longitude}], {
       icon: userDotIcon,
-      interactive: false
+      interactive: false,
+      zIndexOffset: 1000
     }).addTo(map);
+
+    const routeRenderer = L.canvas({ padding: 0.6 });
+    routeRenderer._updateTransform = function() {
+      if (this._map) this._update();
+    };
+    routeRenderer._onAnimZoom = function() {
+      if (this._map) this._update();
+    };
 
     const hazardLayer = L.layerGroup().addTo(map);
     const crossingsLayer = L.layerGroup().addTo(map);
@@ -255,6 +305,37 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
     let tappedPinMarker = null;
     let isNavMode = false;
     let navAutoFollow = false;
+    let lastUserHeading = null;
+
+    function updateUserOrientationVisual() {
+      var wrap = document.getElementById('user-loc-wrap');
+      var cone = document.getElementById('user-heading-cone');
+      var puck = document.getElementById('user-nav-puck');
+      if (wrap) {
+        wrap.classList.toggle('nav-active', !!isNavMode);
+      }
+      var mapBearing = typeof map.getBearing === 'function' ? map.getBearing() : 0;
+      if (typeof lastUserHeading === 'number' && isFinite(lastUserHeading)) {
+        var screenAngle = (lastUserHeading + mapBearing + 360) % 360;
+        if (cone && !isNavMode) {
+          cone.style.display = 'block';
+          cone.style.transform = 'rotate(' + screenAngle + 'deg)';
+        }
+        if (puck) {
+          puck.style.transform = 'rotate(' + screenAngle + 'deg)';
+        }
+      } else {
+        if (cone) cone.style.display = 'none';
+        if (puck) puck.style.transform = 'rotate(0deg)';
+      }
+    }
+
+    map.on('rotate zoom move', function() {
+      if (routeRenderer && routeRenderer._map && routeRenderer._update) {
+        routeRenderer._update();
+      }
+      updateUserOrientationVisual();
+    });
 
     // FR-17: Render Dhaka safe zebra crossings vs unsafe footbridge indicators
     function renderCrossingsLayer() {
@@ -365,6 +446,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       if (!Array.isArray(coords) || coords.length < 2) return;
 
       L.polyline(coords, {
+        renderer: routeRenderer,
         color: '#34D399',
         weight: 11,
         opacity: 0.28,
@@ -373,6 +455,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       }).addTo(routeLayer);
 
       const mainLine = L.polyline(coords, {
+        renderer: routeRenderer,
         color: '#10B981',
         weight: 6,
         opacity: 0.95,
@@ -410,6 +493,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           : (route.riskScore > 0 ? '#F59E0B' : '#3B82F6');
 
         L.polyline(route.coordinates, {
+          renderer: routeRenderer,
           color: altColor,
           weight: 4,
           opacity: 0.45,
@@ -434,6 +518,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           : (selectedRoute.riskScore > 0 ? '#FBBF24' : '#60A5FA');
 
         L.polyline(selectedRoute.coordinates, {
+          renderer: routeRenderer,
           color: glowColor,
           weight: 12,
           opacity: 0.28,
@@ -442,6 +527,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
         }).addTo(routeLayer);
 
         L.polyline(selectedRoute.coordinates, {
+          renderer: routeRenderer,
           color: mainColor,
           weight: 6,
           opacity: 0.96,
@@ -463,19 +549,21 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       }
     };
 
+    window.updateUserHeading = function(heading) {
+      if (typeof heading === 'number' && isFinite(heading)) {
+        lastUserHeading = heading;
+        updateUserOrientationVisual();
+      }
+    };
+
     window.updateUserLocation = function(lat, lng, heading) {
       if (typeof lat === 'number' && typeof lng === 'number') {
         userMarker.setLatLng([lat, lng]);
       }
-      var cone = document.getElementById('user-heading-cone');
-      if (cone) {
-        if (typeof heading === 'number' && isFinite(heading)) {
-          cone.style.display = 'block';
-          cone.style.transform = 'rotate(' + heading + 'deg)';
-        } else {
-          cone.style.display = 'none';
-        }
+      if (typeof heading === 'number' && isFinite(heading)) {
+        lastUserHeading = heading;
       }
+      updateUserOrientationVisual();
     };
 
     window.focusUserLocation = function(lat, lng, zoom) {
@@ -497,6 +585,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           map.setBearing((360 - (bearing % 360)) % 360);
         } catch (e) {}
       }
+      updateUserOrientationVisual();
     };
 
     window.updateNavigationCamera = function(lat, lng, bearing) {
@@ -513,6 +602,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           map.setBearing((360 - (bearing % 360)) % 360);
         } catch (e) {}
       }
+      updateUserOrientationVisual();
     };
 
     window.recenterNavigationCamera = function(lat, lng, bearing) {
@@ -527,6 +617,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           map.setBearing((360 - (bearing % 360)) % 360);
         } catch (e) {}
       }
+      updateUserOrientationVisual();
     };
 
     window.stopNavigationCamera = function() {
@@ -537,6 +628,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           map.setBearing(0);
         } catch (e) {}
       }
+      updateUserOrientationVisual();
     };
 
     window.setMapTheme = function(isNight, isHighContrast) {

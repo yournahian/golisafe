@@ -1160,6 +1160,57 @@ export default function MapScreen() {
     };
   }, []);
 
+  // Live compass heading (magnetometer) so user sees which direction they are facing even while standing still (Google Maps style)
+  useEffect(() => {
+    let mounted = true;
+    let headingSub: Location.LocationSubscription | null = null;
+    let lastSentDeg: number | null = null;
+    let lastSentAt = 0;
+
+    (async () => {
+      try {
+        const perm = await Location.getForegroundPermissionsAsync();
+        if (!perm.granted) {
+          const req = await Location.requestForegroundPermissionsAsync();
+          if (!req.granted || !mounted) return;
+        }
+        headingSub = await Location.watchHeadingAsync((h) => {
+          if (!mounted) return;
+          const raw =
+            typeof h.trueHeading === 'number' && h.trueHeading >= 0
+              ? h.trueHeading
+              : typeof h.magHeading === 'number' && h.magHeading >= 0
+                ? h.magHeading
+                : null;
+          if (raw === null) return;
+          const deg = Math.round(raw) % 360;
+          const now = Date.now();
+          if (
+            lastSentDeg !== null &&
+            smallestAngleDiff(deg, lastSentDeg) < 4 &&
+            now - lastSentAt < 250
+          ) {
+            return;
+          }
+          if (now - lastSentAt < 85) return;
+          lastSentDeg = deg;
+          lastSentAt = now;
+          userHeadingRef.current = deg;
+          webViewRef.current?.injectJavaScript(
+            `window.updateUserHeading && window.updateUserHeading(${deg}); true;`,
+          );
+        });
+      } catch {
+        // Compass sensor not available on device
+      }
+    })();
+
+    return () => {
+      mounted = false;
+      headingSub?.remove();
+    };
+  }, []);
+
   // Once WebView is ready and we have a real GPS fix, center map smoothly on the user's real location
   useEffect(() => {
     if (!webViewReady || !hasRealGpsFix || hasCenteredRealGps || !webViewRef.current) {
@@ -2062,7 +2113,7 @@ export default function MapScreen() {
       locale,
     );
     const startBearing =
-      userHeadingRef.current ?? initialProg?.routeBearing ?? null;
+      initialProg?.routeBearing ?? userHeadingRef.current ?? null;
     const bearingArg = startBearing !== null ? String(Math.round(startBearing)) : 'null';
 
     // Show only the selected route during active navigation
@@ -2169,8 +2220,12 @@ export default function MapScreen() {
         onMessage={handleWebViewMessage}
       />
 
-      {/* Active Turn-by-Turn Navigation Top Banner (replaces Search/Category HUD while navigating) */}
-      {isNavigating && navProgress ? (
+      {/* Active Turn-by-Turn Navigation Top Banner (hidden when Alerts/Report overlays are open) */}
+      {isNavigating &&
+      navProgress &&
+      !alertsSheetOpen &&
+      !fullReportVisible &&
+      !reportModalVisible ? (
         <View style={[styles.navTopBanner, { top: topInset + 8 }]}>
           <View style={styles.navTopIconCircle}>
             <MapUiIcon
@@ -3378,7 +3433,11 @@ export default function MapScreen() {
       )}
 
       {/* Active Navigation Recenter Pill (when user pans away from live GPS) */}
-      {isNavigating && navPannedAway && (
+      {isNavigating &&
+        navPannedAway &&
+        !alertsSheetOpen &&
+        !fullReportVisible &&
+        !reportModalVisible && (
         <TouchableOpacity
           style={[
             styles.navRecenterPill,
@@ -3395,7 +3454,11 @@ export default function MapScreen() {
       )}
 
       {/* Active Navigation Bottom ETA & Exit HUD */}
-      {isNavigating && navProgress && (
+      {isNavigating &&
+        navProgress &&
+        !alertsSheetOpen &&
+        !fullReportVisible &&
+        !reportModalVisible && (
         <View
           style={[
             styles.navBottomCard,
