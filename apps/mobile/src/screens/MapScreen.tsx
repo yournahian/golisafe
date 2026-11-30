@@ -1054,9 +1054,9 @@ export default function MapScreen() {
 
         sub = await Location.watchPositionAsync(
           {
-            accuracy: Location.Accuracy.High,
-            distanceInterval: 10,
-            timeInterval: 3000,
+            accuracy: Location.Accuracy.BestForNavigation,
+            distanceInterval: 2,
+            timeInterval: 1000,
           },
           (loc) => {
             if (!mounted) return;
@@ -1067,7 +1067,7 @@ export default function MapScreen() {
             const acc =
               typeof loc.coords.accuracy === 'number'
                 ? loc.coords.accuracy
-                : 50;
+                : 30;
             const speed =
               typeof loc.coords.speed === 'number' && loc.coords.speed >= 0
                 ? loc.coords.speed
@@ -1080,7 +1080,7 @@ export default function MapScreen() {
               }
             }
 
-            // Strong indoor GPS anti-jitter filter when stationary; fast updates when moving
+            // Responsive real-time GPS tracking while walking/riding; only reject wild cell-tower glitches
             const prev = lastGoodGpsRef.current;
             let computedHeading: number | null = userHeadingRef.current;
             if (prev) {
@@ -1090,47 +1090,35 @@ export default function MapScreen() {
                 nextCoords.latitude,
                 nextCoords.longitude,
               );
-              if (acc > 45 && acc > prev.accuracy * 1.3) {
+              // Ignore sudden low-accuracy cell-tower spike when we already have a solid GPS fix
+              if (acc > 90 && prev.accuracy <= 35) {
                 return;
               }
-              if (speed < 0.8) {
-                if (jumpMeters < Math.max(40, acc * 1.2) || acc > 35) {
-                  pendingGpsMoveRef.current = null;
-                  return;
-                }
-                const pending = pendingGpsMoveRef.current;
-                if (
-                  !pending ||
-                  computeDistanceMeters(
-                    pending.latitude,
-                    pending.longitude,
+              const minMoveMeters =
+                isNavigatingRef.current || speed >= 0.5
+                  ? 2
+                  : acc <= 20
+                    ? 3
+                    : 5;
+              if (jumpMeters < minMoveMeters) {
+                return;
+              }
+              if (
+                speed >= 0.8 &&
+                typeof loc.coords.heading === 'number' &&
+                loc.coords.heading >= 0 &&
+                loc.coords.heading <= 360
+              ) {
+                computedHeading = Math.round(loc.coords.heading);
+              } else if (jumpMeters >= 8 && computedHeading === null) {
+                computedHeading = Math.round(
+                  computeBearingDegrees(
+                    prev.latitude,
+                    prev.longitude,
                     nextCoords.latitude,
                     nextCoords.longitude,
-                  ) > 25
-                ) {
-                  pendingGpsMoveRef.current = nextCoords;
-                  return;
-                }
-              } else {
-                if (jumpMeters < Math.max(8, acc * 0.45)) {
-                  return;
-                }
-                if (
-                  typeof loc.coords.heading === 'number' &&
-                  loc.coords.heading >= 0 &&
-                  loc.coords.heading <= 360
-                ) {
-                  computedHeading = Math.round(loc.coords.heading);
-                } else if (jumpMeters >= 10) {
-                  computedHeading = Math.round(
-                    computeBearingDegrees(
-                      prev.latitude,
-                      prev.longitude,
-                      nextCoords.latitude,
-                      nextCoords.longitude,
-                    ),
-                  );
-                }
+                  ),
+                );
               }
             }
 
@@ -2019,6 +2007,9 @@ export default function MapScreen() {
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
         };
+        const acc =
+          typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : 25;
+        lastGoodGpsRef.current = { ...realCoords, accuracy: acc };
         setUserLocation(realCoords);
         setMapCenter(realCoords);
         setHasRealGpsFix(true);

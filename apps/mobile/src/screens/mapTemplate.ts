@@ -24,6 +24,22 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       pointer-events: none;
       z-index: 401;
     }
+    #user-overlay-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 405;
+    }
+    #user-overlay-layer .user-loc-wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      will-change: transform;
+    }
     body.night-mode, body.night-mode #map {
       background: #0B1120;
     }
@@ -258,6 +274,17 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
 <body class="night-mode">
   <div id="map"></div>
   <canvas id="route-canvas"></canvas>
+  <div id="user-overlay-layer">
+    <div id="user-loc-wrap" class="user-loc-wrap">
+      <div id="user-heading-cone" class="user-heading-cone"></div>
+      <div class="current-loc-dot"></div>
+      <div id="user-nav-puck" class="user-nav-puck">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path d="M12 3L4.5 19.5L12 15.8L19.5 19.5L12 3Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+  </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
   <script>
@@ -282,26 +309,25 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       maxZoom: 19
     }).addTo(map);
 
-    const userDotIcon = L.divIcon({
-      className: '',
-      iconSize: [76, 76],
-      iconAnchor: [38, 38],
-      html:
-        '<div id="user-loc-wrap" class="user-loc-wrap">' +
-          '<div id="user-heading-cone" class="user-heading-cone"></div>' +
-          '<div class="current-loc-dot"></div>' +
-          '<div id="user-nav-puck" class="user-nav-puck">' +
-            '<svg width="22" height="22" viewBox="0 0 24 24" fill="none">' +
-              '<path d="M12 3L4.5 19.5L12 15.8L19.5 19.5L12 3Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>' +
-            '</svg>' +
-          '</div>' +
-        '</div>'
-    });
-    const userMarker = L.marker([${DHAKA_CENTER.latitude}, ${DHAKA_CENTER.longitude}], {
-      icon: userDotIcon,
-      interactive: false,
-      zIndexOffset: 1000
-    }).addTo(map);
+    let lastUserLat = ${DHAKA_CENTER.latitude};
+    let lastUserLng = ${DHAKA_CENTER.longitude};
+
+    const userMarker = {
+      setLatLng: function(latlng) {
+        if (Array.isArray(latlng) && latlng.length >= 2) {
+          lastUserLat = latlng[0];
+          lastUserLng = latlng[1];
+          updateUserOverlayPosition();
+        }
+      }
+    };
+
+    function updateUserOverlayPosition() {
+      var wrap = document.getElementById('user-loc-wrap');
+      if (!wrap) return;
+      var pt = map.latLngToContainerPoint([lastUserLat, lastUserLng]);
+      wrap.style.transform = 'translate3d(' + (pt.x - 38) + 'px,' + (pt.y - 38) + 'px,0)';
+    }
 
     const routeCanvas = document.getElementById('route-canvas');
     const routeCtx = routeCanvas ? routeCanvas.getContext('2d') : null;
@@ -388,8 +414,10 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
 
     map.on('rotate zoom move moveend zoomend viewreset resize', function() {
       drawRouteCanvas();
+      updateUserOverlayPosition();
       updateUserOrientationVisual();
     });
+    updateUserOverlayPosition();
 
     // FR-17: Render Dhaka safe zebra crossings vs unsafe footbridge indicators
     function renderCrossingsLayer() {
@@ -615,6 +643,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
       if (typeof lat === 'number' && typeof lng === 'number') {
         userMarker.setLatLng([lat, lng]);
         map.setView([lat, lng], typeof zoom === 'number' ? zoom : 15, { animate: true });
+        updateUserOverlayPosition();
       }
     };
 
@@ -630,6 +659,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           map.setBearing((360 - (bearing % 360)) % 360);
         } catch (e) {}
       }
+      updateUserOverlayPosition();
       updateUserOrientationVisual();
     };
 
@@ -647,6 +677,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           map.setBearing((360 - (bearing % 360)) % 360);
         } catch (e) {}
       }
+      updateUserOverlayPosition();
       updateUserOrientationVisual();
     };
 
@@ -662,6 +693,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           map.setBearing((360 - (bearing % 360)) % 360);
         } catch (e) {}
       }
+      updateUserOverlayPosition();
       updateUserOrientationVisual();
     };
 
@@ -673,6 +705,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
           map.setBearing(0);
         } catch (e) {}
       }
+      updateUserOverlayPosition();
       updateUserOrientationVisual();
     };
 
