@@ -361,19 +361,59 @@
       .phone-stage { order: -1; }
     }
     @media (max-width: 680px) {
-      .hero-wrap { padding-bottom: 145px; }
-      .showcase { margin-top: -120px; }
+      .hero-inner { padding: 18px 16px 0; }
+      .nav { margin-bottom: 28px; }
+      .nav-right { gap: 10px; font-size: 0.82rem; }
+      .nav-link.hide-mobile { display: none; }
+      .hero-wrap { padding-bottom: 118px; }
+      .hero-curve { height: 70px; }
+      .hero-center h1 { font-size: 1.85rem; margin-bottom: 10px; }
+      .hero-center p { font-size: 0.9rem; margin-bottom: 22px; }
+      .store-buttons {
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+      .store-btn {
+        width: 100%;
+        max-width: 270px;
+        justify-content: center;
+        padding: 11px 16px;
+      }
+      .showcase {
+        margin-top: -96px;
+        padding: 0 18px 44px;
+        gap: 26px;
+      }
+      .phone {
+        border-radius: 20px;
+        padding: 5px;
+      }
+      .phone img { border-radius: 15px; }
       .phone-outer-left, .phone-outer-right { display: none; }
-      .phone-inner-left, .phone-inner-right {
-        width: 120px;
-        height: 252px;
+      .phone-inner-left {
+        width: 104px;
+        height: 218px;
+        margin-right: -34px;
       }
       .phone-center {
-        width: 162px;
-        height: 338px;
+        width: 148px;
+        height: 308px;
       }
-      .lower-inner, .info-cols { grid-template-columns: 1fr; }
-      .qr-card { max-width: 240px; margin: 0 auto; }
+      .phone-inner-right {
+        width: 104px;
+        height: 218px;
+        margin-left: -34px;
+      }
+      .side-copy h2 { font-size: 1.15rem; }
+      .side-copy p { font-size: 0.85rem; }
+      footer { padding: 18px 16px; }
+      .footer-inner {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 6px;
+      }
     }
   </style>
 </head>
@@ -386,9 +426,9 @@
           <span>GoliSafe</span>
         </a>
         <div class="nav-right">
-          <a class="nav-link" href="https://sourceforge.net/projects/golisafe/" target="_blank" rel="noopener">SourceForge</a>
+          <a class="nav-link hide-mobile" href="https://sourceforge.net/projects/golisafe/" target="_blank" rel="noopener">SourceForge</a>
           <a class="nav-link" href="https://github.com/yournahian/golisafe" target="_blank" rel="noopener">GitHub</a>
-          <a class="nav-link" href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">Releases</a>
+          <a class="nav-link hide-mobile" href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">Releases</a>
           <button id="langToggle" class="lang-btn" type="button">বাংলা</button>
         </div>
       </nav>
