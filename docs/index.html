@@ -386,6 +386,7 @@
           <span>GoliSafe</span>
         </a>
         <div class="nav-right">
+          <a class="nav-link" href="https://sourceforge.net/projects/golisafe/" target="_blank" rel="noopener">SourceForge</a>
           <a class="nav-link" href="https://github.com/yournahian/golisafe" target="_blank" rel="noopener">GitHub</a>
           <a class="nav-link" href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">Releases</a>
           <button id="langToggle" class="lang-btn" type="button">বাংলা</button>
@@ -462,47 +463,14 @@
     </div>
   </section>
 
-  <section class="lower-band">
-    <div class="lower-inner">
-      <div class="qr-card">
-        <img
-          id="qrImg"
-          src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https%3A%2F%2Fgithub.com%2Fyournahian%2Fgolisafe%2Freleases%2Fdownload%2Fv1.0.0%2FGoliSafe-v1.0.0.apk"
-          alt="QR code to download GoliSafe APK"
-        />
-        <div class="qr-title" data-i18n="qrTitle">Scan to Download APK</div>
-        <div class="qr-meta" id="releaseMeta">v1.0.0 · Android 8.0+ · MIT FOSS</div>
-      </div>
-
-      <div class="info-cols">
-        <div class="info-box">
-          <h3 data-i18n="fossHeading">FOSS Platforms &amp; CI/CD</h3>
-          <ul class="info-list">
-            <li><a href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">GitHub Releases</a> — Automated APK builds via GitHub Actions</li>
-            <li><a href="obtainium://add/https://github.com/yournahian/golisafe">Obtainium</a> — 1-tap install &amp; automatic FOSS updates</li>
-            <li><a href="https://github.com/yournahian/golisafe/tree/main/fastlane/metadata/android/en-US" target="_blank" rel="noopener">F-Droid / Fastlane Metadata</a> — Open-source store compliant</li>
-            <li><a id="checksumLink" href="https://github.com/yournahian/golisafe/releases/download/v1.0.0/SHA256SUMS.txt">SHA256SUMS.txt</a> — Verify APK build integrity</li>
-          </ul>
-        </div>
-
-        <div class="info-box">
-          <h3 data-i18n="installHeading">Quick Install (Android)</h3>
-          <ul class="info-list">
-            <li><strong>1.</strong> Tap <strong>Android APK</strong> above or scan the QR code on your phone.</li>
-            <li><strong>2.</strong> Open <code>GoliSafe-v*.apk</code> and allow <em>Install unknown apps</em> if prompted.</li>
-            <li><strong>3.</strong> Grant foreground GPS access for live safe routing and proximity alerts.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <footer>
     <div class="footer-inner">
       <span>GoliSafe · Zero-PII Street Safety · MIT Open Source License</span>
       <span>
-        <a href="https://github.com/yournahian/golisafe" target="_blank" rel="noopener">Source Code</a> ·
+        <a href="https://sourceforge.net/projects/golisafe/" target="_blank" rel="noopener">SourceForge</a> ·
+        <a href="https://github.com/yournahian/golisafe" target="_blank" rel="noopener">GitHub</a> ·
         <a href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">Releases</a> ·
+        <a id="checksumLink" href="https://github.com/yournahian/golisafe/releases/download/v1.0.0/SHA256SUMS.txt">SHA256</a> ·
         <a href="https://github.com/yournahian/golisafe/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
       </span>
     </div>
@@ -571,13 +539,7 @@
         applyCopy();
 
         if (apk) {
-          const sizeMb = (apk.size / (1024 * 1024)).toFixed(1);
           document.getElementById('downloadBtn').href = apk.browser_download_url;
-          document.getElementById('qrImg').src =
-            'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' +
-            encodeURIComponent(apk.browser_download_url);
-          document.getElementById('releaseMeta').textContent =
-            `${tag} · ${sizeMb} MB · Android 8.0+ · MIT FOSS`;
         }
         if (sums) {
           document.getElementById('checksumLink').href = sums.browser_download_url;
