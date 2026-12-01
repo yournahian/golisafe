@@ -1,0 +1,9 @@
+GoliSafe is a privacy-first, open-source street safety and hazard-aware navigation app built for commuters and pedestrians in Dhaka, Bangladesh.
+
+Key Features:
+- Zero-PII Privacy: No mandatory accounts, names, phone numbers, or personal tracking.
+- Real-Time Hazard Map: Report and view waterlogging, potholes & open manholes, unlit alleys, extortion choke-points (ChandaAlert), and unsafe footbridges.
+- Safe Routing & Turn-by-Turn Navigation: Automatically compares Safest vs. Fastest routes (Walk and Driver/Biker modes) to bypass active hazards, complete with live compass heading, voice guidance, and off-route rerouting.
+- Proximity Geofence Alerts: Get instant audio and visual warnings when approaching high-risk hazards ahead, with night-mode prioritization (6 PM - 6 AM).
+- Safe Crossings Lookup: Compare unsafe footbridges against nearby OpenStreetMap zebra crossings and verified footbridges with 1-tap safe routing.
+- Bilingual Interface: Full English and Bangla (বাংলা) support with high-contrast dark mode.

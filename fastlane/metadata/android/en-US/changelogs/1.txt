@@ -1,0 +1,5 @@
+- Initial open-source v1.0.0 release of GoliSafe for Android
+- Real-time Dhaka hazard map with 5 safety categories and crowd verification
+- Hazard-aware Safest vs. Fastest routing (Walk & Driver/Biker modes)
+- Live turn-by-turn navigation HUD with compass heading and voice guidance
+- Offline report queuing and bilingual English / Bangla UI
