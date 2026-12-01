@@ -3,592 +3,552 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GoliSafe — Open-Source Street Safety for Dhaka</title>
-  <meta name="description" content="Download GoliSafe for Android. Free, open-source, zero-PII street safety and hazard-aware navigation for Dhaka." />
+  <title>GoliSafe — Download Android App</title>
+  <meta name="description" content="Download GoliSafe for Android — open-source, zero-PII street safety and hazard-aware navigation for Dhaka." />
   <link rel="icon" type="image/png" href="./icon.png" />
   <style>
     :root {
-      --bg: #0B1120;
-      --surface: #111827;
-      --surface-hover: #172033;
-      --border: #1F2937;
-      --border-strong: #334155;
-      --text: #F8FAFC;
-      --text-secondary: #94A3B8;
-      --text-muted: #64748B;
-      --accent: #10B981;
-      --accent-ink: #03221A;
+      --blue: #2563EB;
+      --blue-dark: #1E40AF;
+      --blue-text: #3B82F6;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --surface: #FFFFFF;
+      --soft: #F8FAFC;
+      --border: #E2E8F0;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background-color: var(--bg);
-      color: var(--text);
+      background-color: var(--surface);
+      color: var(--ink);
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
 
     a { color: inherit; text-decoration: none; }
-    code, .mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Top Solid Blue Curved Hero */
+    .hero-wrap {
+      position: relative;
+      background-color: var(--blue);
+      color: #FFFFFF;
+      padding-bottom: 190px;
+      overflow: hidden;
     }
 
-    .wrap {
-      max-width: 960px;
+    /* Subtle map-grid texture without any gradient */
+    .hero-wrap::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: url("./screenshots/screen-right2.jpg");
+      background-size: cover;
+      background-position: center;
+      opacity: 0.14;
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 0 24px;
+      padding: 24px 24px 0;
     }
 
-    /* Header */
-    header {
-      border-bottom: 1px solid var(--border);
-      background-color: var(--bg);
-    }
+    /* Top Nav */
     .nav {
-      height: 60px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      margin-bottom: 44px;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-weight: 700;
-      font-size: 0.98rem;
-      letter-spacing: -0.01em;
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #FFFFFF;
     }
     .brand img {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: #0F172A;
+      border: 1px solid rgba(255, 255, 255, 0.25);
     }
-    .nav-links {
+    .nav-right {
       display: flex;
       align-items: center;
-      gap: 20px;
-      font-size: 0.875rem;
-      color: var(--text-secondary);
-    }
-    .nav-links a:hover { color: var(--text); }
-    .lang-btn {
-      background: transparent;
-      border: 1px solid var(--border-strong);
-      color: var(--text);
-      padding: 5px 11px;
-      border-radius: 6px;
-      font-size: 0.8rem;
+      gap: 14px;
+      font-size: 0.88rem;
       font-weight: 600;
+    }
+    .nav-link {
+      color: rgba(255, 255, 255, 0.9);
+    }
+    .nav-link:hover { color: #FFFFFF; text-decoration: underline; }
+    .lang-btn {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #FFFFFF;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
       cursor: pointer;
     }
-    .lang-btn:hover { background-color: var(--surface); }
+    .lang-btn:hover { background: rgba(255, 255, 255, 0.24); }
 
-    /* Hero */
-    .hero {
-      padding: 64px 0 56px;
-      border-bottom: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: 1.35fr 0.65fr;
-      gap: 40px;
-      align-items: start;
+    /* Centered Hero Copy */
+    .hero-center {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto;
     }
-    @media (max-width: 780px) {
-      .hero {
-        grid-template-columns: 1fr;
-        padding: 40px 0 36px;
-        gap: 28px;
-      }
-      .nav-links .hide-sm { display: none; }
-    }
-
-    .eyebrow {
-      font-size: 0.75rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--accent);
+    .hero-center h1 {
+      font-size: clamp(2rem, 4.5vw, 3.1rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
       margin-bottom: 14px;
     }
-
-    h1 {
-      font-size: clamp(1.95rem, 4vw, 2.75rem);
-      font-weight: 700;
-      line-height: 1.14;
-      letter-spacing: -0.03em;
-      margin-bottom: 16px;
-      color: var(--text);
+    .hero-center p {
+      font-size: 0.98rem;
+      color: rgba(255, 255, 255, 0.9);
+      max-width: 560px;
+      margin: 0 auto 28px;
     }
 
-    .lead {
-      font-size: 1rem;
-      color: var(--text-secondary);
-      max-width: 520px;
-      margin-bottom: 28px;
-    }
-
-    .actions {
+    /* Black Store-Style Download Badges */
+    .store-buttons {
       display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 20px;
-    }
-
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 20px;
-      border-radius: 8px;
-      background-color: var(--accent);
-      color: var(--accent-ink);
-      font-weight: 700;
-      font-size: 0.925rem;
-    }
-    .btn-primary:hover { background-color: #0EA472; }
-
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 18px;
-      border-radius: 8px;
-      background-color: var(--surface);
-      border: 1px solid var(--border-strong);
-      color: var(--text);
-      font-weight: 600;
-      font-size: 0.925rem;
-    }
-    .btn-secondary:hover { background-color: var(--surface-hover); }
-
-    .meta-line {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 18px;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-    .meta-line strong {
-      color: var(--text-secondary);
-      font-weight: 600;
-    }
-
-    /* QR Panel */
-    .qr-panel {
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px;
-    }
-    .qr-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-    }
-    .qr-version {
-      color: var(--accent);
-      font-weight: 700;
-    }
-    .qr-frame {
-      background-color: #FFFFFF;
-      border-radius: 8px;
-      padding: 12px;
-      display: flex;
-      align-items: center;
       justify-content: center;
-      margin-bottom: 14px;
-    }
-    .qr-frame img {
-      width: 164px;
-      height: 164px;
-      display: block;
-    }
-    .qr-caption {
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-      margin-bottom: 10px;
-    }
-    .qr-verify {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-      font-size: 0.76rem;
-      color: var(--text-muted);
-    }
-    .qr-verify a {
-      color: var(--accent);
-      font-weight: 600;
-    }
-    .qr-verify a:hover { text-decoration: underline; }
-
-    /* Sections */
-    .section {
-      padding: 44px 0;
-      border-bottom: 1px solid var(--border);
-    }
-    .section-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 24px;
       flex-wrap: wrap;
+      gap: 14px;
     }
-    .section h2 {
-      font-size: 1.15rem;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-    }
-    .section-desc {
-      font-size: 0.875rem;
-      color: var(--text-secondary);
-    }
-
-    /* Distribution Table */
-    .dist-list {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
-      background-color: var(--surface);
-    }
-    .dist-row {
-      display: grid;
-      grid-template-columns: 190px 1fr auto;
-      gap: 16px;
+    .store-btn {
+      display: inline-flex;
       align-items: center;
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--border);
-    }
-    .dist-row:last-child { border-bottom: none; }
-    @media (max-width: 680px) {
-      .dist-row {
-        grid-template-columns: 1fr;
-        gap: 6px;
-      }
-    }
-    .dist-name {
-      font-weight: 700;
-      font-size: 0.925rem;
-      color: var(--text);
-    }
-    .dist-status {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-    .dist-status.live { color: var(--accent); }
-    .dist-info {
-      font-size: 0.875rem;
-      color: var(--text-secondary);
-    }
-    .dist-link {
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--text);
-      padding: 7px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      white-space: nowrap;
-    }
-    .dist-link:hover {
-      background-color: var(--surface-hover);
-      border-color: var(--accent);
-    }
-
-    /* Feature Grid */
-    .spec-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      border: 1px solid var(--border);
+      gap: 11px;
+      background-color: #0B0F19;
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 10px;
-      overflow: hidden;
-      background-color: var(--surface);
+      padding: 10px 18px;
+      min-width: 196px;
+      text-align: left;
+      transition: transform 0.15s ease, background-color 0.15s ease;
     }
-    @media (max-width: 760px) {
-      .spec-grid { grid-template-columns: 1fr; }
+    .store-btn:hover {
+      background-color: #000000;
+      transform: translateY(-2px);
     }
-    .spec-cell {
-      padding: 20px;
-      border-right: 1px solid var(--border);
-    }
-    .spec-cell:last-child { border-right: none; }
-    @media (max-width: 760px) {
-      .spec-cell {
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-      }
-      .spec-cell:last-child { border-bottom: none; }
-    }
-    .spec-label {
-      font-size: 0.72rem;
+    .store-btn svg { flex-shrink: 0; }
+    .store-btn-small {
+      display: block;
+      font-size: 0.66rem;
       font-weight: 600;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: var(--text-muted);
-      margin-bottom: 8px;
+      color: #CBD5E1;
+      line-height: 1.1;
     }
-    .spec-cell h3 {
-      font-size: 0.96rem;
+    .store-btn-main {
+      display: block;
+      font-size: 1.02rem;
       font-weight: 700;
-      margin-bottom: 6px;
-    }
-    .spec-cell p {
-      font-size: 0.86rem;
-      color: var(--text-secondary);
+      color: #FFFFFF;
+      line-height: 1.25;
     }
 
-    /* Install Steps */
-    .steps {
+    /* Curved White Arch Bottom */
+    .hero-curve {
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      width: 100%;
+      height: 130px;
+      z-index: 1;
+      display: block;
+    }
+
+    /* Showcase Row: Left Copy + 5 Overlapping Phones + Right Copy */
+    .showcase {
+      position: relative;
+      z-index: 4;
+      max-width: 1180px;
+      margin: -165px auto 0;
+      padding: 0 24px 64px;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }
-    @media (max-width: 760px) {
-      .steps { grid-template-columns: 1fr; }
-    }
-    .step-item {
-      padding-top: 12px;
-      border-top: 2px solid var(--border-strong);
-    }
-    .step-idx {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--accent);
-      margin-bottom: 6px;
-    }
-    .step-item h3 {
-      font-size: 0.94rem;
-      font-weight: 700;
-      margin-bottom: 5px;
-    }
-    .step-item p {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
+      grid-template-columns: 240px 1fr 240px;
+      align-items: center;
+      gap: 24px;
     }
 
-    /* Footer */
+    .side-copy h2 {
+      font-size: 1.28rem;
+      font-weight: 800;
+      color: var(--blue);
+      line-height: 1.28;
+      margin-bottom: 10px;
+      letter-spacing: -0.015em;
+    }
+    .side-copy p {
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .side-copy.right { text-align: right; }
+
+    /* 5-Phone Fan */
+    .phone-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 8px;
+      position: relative;
+    }
+    .phone {
+      border-radius: 26px;
+      background-color: #0F172A;
+      padding: 6px;
+      box-shadow: 0 18px 38px rgba(15, 23, 42, 0.22);
+      border: 2px solid #FFFFFF;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .phone img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 20px;
+    }
+
+    .phone-outer-left {
+      width: 118px;
+      height: 244px;
+      margin-right: -36px;
+      z-index: 1;
+      opacity: 0.94;
+    }
+    .phone-inner-left {
+      width: 146px;
+      height: 304px;
+      margin-right: -42px;
+      z-index: 2;
+    }
+    .phone-center {
+      width: 186px;
+      height: 388px;
+      z-index: 3;
+      border-width: 3px;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.3);
+    }
+    .phone-inner-right {
+      width: 146px;
+      height: 304px;
+      margin-left: -42px;
+      z-index: 2;
+    }
+    .phone-outer-right {
+      width: 118px;
+      height: 244px;
+      margin-left: -36px;
+      z-index: 1;
+      opacity: 0.94;
+    }
+
+    /* Lower Info Band (QR + FOSS + Install) */
+    .lower-band {
+      background-color: var(--soft);
+      border-top: 1px solid var(--border);
+      padding: 48px 24px;
+    }
+    .lower-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      gap: 36px;
+      align-items: center;
+    }
+    .qr-card {
+      background-color: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+    }
+    .qr-card img {
+      width: 150px;
+      height: 150px;
+      display: block;
+      margin: 0 auto 10px;
+    }
+    .qr-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .qr-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .info-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    .info-box h3 {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+    .info-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .info-list a {
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .info-list a:hover { text-decoration: underline; }
+
     footer {
-      padding: 28px 0 40px;
+      background-color: #FFFFFF;
+      border-top: 1px solid var(--border);
+      padding: 20px 24px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .footer-inner {
+      max-width: 1020px;
+      margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 12px;
-      font-size: 0.82rem;
-      color: var(--text-muted);
+      gap: 10px;
     }
-    footer a:hover { color: var(--text); }
+    .footer-inner a:hover { color: var(--blue); }
+
+    /* Responsive */
+    @media (max-width: 1020px) {
+      .showcase {
+        grid-template-columns: 1fr;
+        margin-top: -150px;
+        gap: 32px;
+      }
+      .side-copy, .side-copy.right {
+        text-align: center;
+        max-width: 480px;
+        margin: 0 auto;
+      }
+      .phone-stage { order: -1; }
+    }
+    @media (max-width: 680px) {
+      .hero-wrap { padding-bottom: 145px; }
+      .showcase { margin-top: -120px; }
+      .phone-outer-left, .phone-outer-right { display: none; }
+      .phone-inner-left, .phone-inner-right {
+        width: 120px;
+        height: 252px;
+      }
+      .phone-center {
+        width: 162px;
+        height: 338px;
+      }
+      .lower-inner, .info-cols { grid-template-columns: 1fr; }
+      .qr-card { max-width: 240px; margin: 0 auto; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="wrap nav">
-      <a class="brand" href="#">
-        <img src="./icon.png" alt="GoliSafe" />
-        <span>GoliSafe</span>
-      </a>
-      <div class="nav-links">
-        <a class="hide-sm" href="#distribution">Distribution</a>
-        <a class="hide-sm" href="#install">Install</a>
-        <a href="https://github.com/yournahian/golisafe" target="_blank" rel="noopener">Source</a>
-        <button id="langToggle" class="lang-btn" type="button">বাংলা</button>
-      </div>
-    </div>
-  </header>
+  <section class="hero-wrap">
+    <div class="hero-inner">
+      <nav class="nav">
+        <a class="brand" href="#">
+          <img src="./icon.png" alt="GoliSafe" />
+          <span>GoliSafe</span>
+        </a>
+        <div class="nav-right">
+          <a class="nav-link" href="https://github.com/yournahian/golisafe" target="_blank" rel="noopener">GitHub</a>
+          <a class="nav-link" href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">Releases</a>
+          <button id="langToggle" class="lang-btn" type="button">বাংলা</button>
+        </div>
+      </nav>
 
-  <main class="wrap">
-    <section class="hero">
-      <div>
-        <div class="eyebrow mono">Android 8.0+ · MIT License · Zero-PII</div>
-        <h1 data-i18n="heroTitle">Community street safety &amp; hazard-aware routing for Dhaka.</h1>
-        <p class="lead" data-i18n="heroSub">
-          Open-source navigation that routes pedestrians and riders around waterlogging, open manholes, unlit alleys, extortion choke-points, and unsafe footbridges in real time.
+      <div class="hero-center">
+        <h1 data-i18n="heroTitle">Navigate Dhaka safely<br />with GoliSafe</h1>
+        <p data-i18n="heroSub">
+          Avoid waterlogging, open manholes, dark alleys, extortion choke-points, and unsafe footbridges in real time. Download our free open-source Android app below.
         </p>
 
-        <div class="actions">
-          <a id="downloadBtn" class="btn-primary" href="https://github.com/yournahian/golisafe/releases/download/v1.0.0/GoliSafe-v1.0.0.apk">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
-            <span data-i18n="downloadCta">Download APK (v1.0.0)</span>
+        <div class="store-buttons">
+          <a id="downloadBtn" class="store-btn" href="https://github.com/yournahian/golisafe/releases/download/v1.0.0/GoliSafe-v1.0.0.apk">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <path d="M17.6 9.48l1.84-3.18a.5.5 0 1 0-.86-.5l-1.88 3.24a10.4 10.4 0 0 0-9.4 0L5.42 5.8a.5.5 0 1 0-.86.5L6.4 9.48A9.6 9.6 0 0 0 2 17.5h20a9.6 9.6 0 0 0-4.4-8.02zM8.5 14.2a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm7 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" fill="#34D399"/>
+            </svg>
+            <span>
+              <span class="store-btn-small" data-i18n="apkSmall">Direct Download</span>
+              <span class="store-btn-main" id="apkMainLabel">Android APK (v1.0.0)</span>
+            </span>
           </a>
-          <a class="btn-secondary" href="obtainium://add/https://github.com/yournahian/golisafe">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
-            <span data-i18n="obtainiumCta">Add to Obtainium</span>
+
+          <a class="store-btn" href="obtainium://add/https://github.com/yournahian/golisafe">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+            <span>
+              <span class="store-btn-small" data-i18n="fossSmall">Get it on FOSS</span>
+              <span class="store-btn-main">Obtainium</span>
+            </span>
           </a>
         </div>
+      </div>
+    </div>
 
-        <div class="meta-line mono" id="releaseMeta">
-          <span>Version: <strong>v1.0.0</strong></span>
-          <span>Package: <strong>com.golisafe.app</strong></span>
-          <span>Build: <strong>GitHub Actions CI/CD</strong></span>
-        </div>
+    <svg class="hero-curve" viewBox="0 0 1440 130" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,0 C360,125 1080,125 1440,0 L1440,130 L0,130 Z" fill="#FFFFFF" />
+    </svg>
+  </section>
+
+  <section class="showcase">
+    <div class="side-copy left">
+      <h2 data-i18n="leftTitle">Hazard-aware safe routing</h2>
+      <p data-i18n="leftDesc">
+        Compare Safest vs. Fastest routes for Walk and Driver/Biker modes. GoliSafe automatically detours around active waterlogging, open manholes, dark alleys, and ChandaAlert choke-points.
+      </p>
+    </div>
+
+    <div class="phone-stage" aria-label="GoliSafe app screenshots">
+      <div class="phone phone-outer-left">
+        <img src="./screenshots/screen-left2.jpg" alt="GoliSafe safe crossing details" />
+      </div>
+      <div class="phone phone-inner-left">
+        <img src="./screenshots/screen-left1.jpg" alt="GoliSafe Safest vs Fastest route comparison" />
+      </div>
+      <div class="phone phone-center">
+        <img src="./screenshots/screen-center.jpg" alt="GoliSafe live turn-by-turn navigation" />
+      </div>
+      <div class="phone phone-inner-right">
+        <img src="./screenshots/screen-right1.jpg" alt="GoliSafe light mode navigation with compass" />
+      </div>
+      <div class="phone phone-outer-right">
+        <img src="./screenshots/screen-right2.jpg" alt="GoliSafe live Dhaka hazard map" />
+      </div>
+    </div>
+
+    <div class="side-copy right">
+      <h2 data-i18n="rightTitle">Live compass &amp; turn-by-turn alerts</h2>
+      <p data-i18n="rightDesc">
+        Real-time GPS tracking, live compass orientation arrow, bilingual voice guidance, and instant geofence alerts when approaching high-risk street hazards ahead.
+      </p>
+    </div>
+  </section>
+
+  <section class="lower-band">
+    <div class="lower-inner">
+      <div class="qr-card">
+        <img
+          id="qrImg"
+          src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https%3A%2F%2Fgithub.com%2Fyournahian%2Fgolisafe%2Freleases%2Fdownload%2Fv1.0.0%2FGoliSafe-v1.0.0.apk"
+          alt="QR code to download GoliSafe APK"
+        />
+        <div class="qr-title" data-i18n="qrTitle">Scan to Download APK</div>
+        <div class="qr-meta" id="releaseMeta">v1.0.0 · Android 8.0+ · MIT FOSS</div>
       </div>
 
-      <aside class="qr-panel">
-        <div class="qr-header">
-          <span data-i18n="qrTitle">Install on Android</span>
-          <span class="qr-version mono" id="versionTag">v1.0.0</span>
-        </div>
-        <div class="qr-frame">
-          <img
-            id="qrImg"
-            src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https%3A%2F%2Fgithub.com%2Fyournahian%2Fgolisafe%2Freleases%2Fdownload%2Fv1.0.0%2FGoliSafe-v1.0.0.apk"
-            alt="QR code for GoliSafe Android APK"
-          />
-        </div>
-        <div class="qr-caption" data-i18n="qrSub">Scan with your phone camera to download the latest APK directly.</div>
-        <div class="qr-verify mono">
-          <span>SHA-256 verified</span>
-          <a id="checksumLink" href="https://github.com/yournahian/golisafe/releases/download/v1.0.0/SHA256SUMS.txt">SHA256SUMS.txt</a>
-        </div>
-      </aside>
-    </section>
-
-    <section class="section" id="distribution">
-      <div class="section-head">
-        <h2 data-i18n="fossTitle">FOSS Distribution</h2>
-        <span class="section-desc" data-i18n="fossSub">Automated GitHub releases and open-source store metadata.</span>
-      </div>
-
-      <div class="dist-list">
-        <div class="dist-row">
-          <div>
-            <div class="dist-name">GitHub Releases</div>
-            <div class="dist-status live mono">● Automated CI/CD</div>
-          </div>
-          <div class="dist-info">Every version tag triggers GitHub Actions to typecheck, build the release APK, and publish SHA-256 checksums.</div>
-          <a class="dist-link" href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">View Releases</a>
+      <div class="info-cols">
+        <div class="info-box">
+          <h3 data-i18n="fossHeading">FOSS Platforms &amp; CI/CD</h3>
+          <ul class="info-list">
+            <li><a href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">GitHub Releases</a> — Automated APK builds via GitHub Actions</li>
+            <li><a href="obtainium://add/https://github.com/yournahian/golisafe">Obtainium</a> — 1-tap install &amp; automatic FOSS updates</li>
+            <li><a href="https://github.com/yournahian/golisafe/tree/main/fastlane/metadata/android/en-US" target="_blank" rel="noopener">F-Droid / Fastlane Metadata</a> — Open-source store compliant</li>
+            <li><a id="checksumLink" href="https://github.com/yournahian/golisafe/releases/download/v1.0.0/SHA256SUMS.txt">SHA256SUMS.txt</a> — Verify APK build integrity</li>
+          </ul>
         </div>
 
-        <div class="dist-row">
-          <div>
-            <div class="dist-name">Obtainium</div>
-            <div class="dist-status live mono">● Instant Auto-Updates</div>
-          </div>
-          <div class="dist-info">Track and update GoliSafe straight from GitHub Releases on Android without proprietary app stores.</div>
-          <a class="dist-link" href="obtainium://add/https://github.com/yournahian/golisafe">Open in Obtainium</a>
-        </div>
-
-        <div class="dist-row">
-          <div>
-            <div class="dist-name">IzzyOnDroid &amp; F-Droid</div>
-            <div class="dist-status mono">Fastlane Metadata Ready</div>
-          </div>
-          <div class="dist-info">Repository ships with MIT <code>LICENSE</code> and compliant <code>fastlane/metadata/android/en-US</code> store listings.</div>
-          <a class="dist-link" href="https://github.com/yournahian/golisafe/tree/main/fastlane/metadata/android/en-US" target="_blank" rel="noopener">View Metadata</a>
+        <div class="info-box">
+          <h3 data-i18n="installHeading">Quick Install (Android)</h3>
+          <ul class="info-list">
+            <li><strong>1.</strong> Tap <strong>Android APK</strong> above or scan the QR code on your phone.</li>
+            <li><strong>2.</strong> Open <code>GoliSafe-v*.apk</code> and allow <em>Install unknown apps</em> if prompted.</li>
+            <li><strong>3.</strong> Grant foreground GPS access for live safe routing and proximity alerts.</li>
+          </ul>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="section">
-      <div class="section-head">
-        <h2 data-i18n="featuresTitle">Capabilities</h2>
-        <span class="section-desc" data-i18n="featuresSub">Built for Dhaka streets, alleys, and night commutes.</span>
-      </div>
-
-      <div class="spec-grid">
-        <div class="spec-cell">
-          <div class="spec-label mono">01 / Routing</div>
-          <h3>Hazard-Aware Detours</h3>
-          <p>Compares Safest vs. Fastest routes for Walk and Driver/Biker modes, automatically bypassing active street hazards.</p>
-        </div>
-        <div class="spec-cell">
-          <div class="spec-label mono">02 / Navigation</div>
-          <h3>Live Turn-by-Turn HUD</h3>
-          <p>Real-time GPS tracking, live compass orientation arrow, voice turn guidance, and automatic off-route recalculation.</p>
-        </div>
-        <div class="spec-cell">
-          <div class="spec-label mono">03 / Privacy</div>
-          <h3>Zero-PII Crowd Safety</h3>
-          <p>No mandatory accounts or personal tracking. Report waterlogging, potholes, dark alleys, ChandaAlert, and unsafe footbridges.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="install">
-      <div class="section-head">
-        <h2 data-i18n="installTitle">Installation</h2>
-        <span class="section-desc" data-i18n="installSub">Direct Android APK installation takes under 30 seconds.</span>
-      </div>
-
-      <div class="steps">
-        <div class="step-item">
-          <div class="step-idx mono">STEP 01</div>
-          <h3>Download APK</h3>
-          <p>Tap <strong>Download APK</strong> above or scan the QR code to save the signed release file on your Android phone.</p>
-        </div>
-        <div class="step-item">
-          <div class="step-idx mono">STEP 02</div>
-          <h3>Allow Install</h3>
-          <p>Open <code>GoliSafe-v*.apk</code> and allow <em>Install unknown apps</em> for your browser or file manager if prompted.</p>
-        </div>
-        <div class="step-item">
-          <div class="step-idx mono">STEP 03</div>
-          <h3>Enable Location</h3>
-          <p>Grant foreground GPS permission for live proximity alerts, safe routing, and turn-by-turn compass navigation.</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="wrap">
-    <span>GoliSafe · MIT License</span>
-    <span>
-      <a href="https://github.com/yournahian/golisafe" target="_blank" rel="noopener">GitHub</a> ·
-      <a href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">Releases</a> ·
-      <a href="https://github.com/yournahian/golisafe/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
-    </span>
+  <footer>
+    <div class="footer-inner">
+      <span>GoliSafe · Zero-PII Street Safety · MIT Open Source License</span>
+      <span>
+        <a href="https://github.com/yournahian/golisafe" target="_blank" rel="noopener">Source Code</a> ·
+        <a href="https://github.com/yournahian/golisafe/releases" target="_blank" rel="noopener">Releases</a> ·
+        <a href="https://github.com/yournahian/golisafe/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+      </span>
+    </div>
   </footer>
 
   <script>
     const REPO = 'yournahian/golisafe';
     let latestTag = 'v1.0.0';
+    let lang = 'en';
 
     const COPY = {
       en: {
-        heroTitle: 'Community street safety &amp; hazard-aware routing for Dhaka.',
-        heroSub: 'Open-source navigation that routes pedestrians and riders around waterlogging, open manholes, unlit alleys, extortion choke-points, and unsafe footbridges in real time.',
-        downloadCta: () => `Download APK (${latestTag})`,
-        obtainiumCta: 'Add to Obtainium',
-        qrTitle: 'Install on Android',
-        qrSub: 'Scan with your phone camera to download the latest APK directly.',
-        fossTitle: 'FOSS Distribution',
-        fossSub: 'Automated GitHub releases and open-source store metadata.',
-        featuresTitle: 'Capabilities',
-        featuresSub: 'Built for Dhaka streets, alleys, and night commutes.',
-        installTitle: 'Installation',
-        installSub: 'Direct Android APK installation takes under 30 seconds.'
+        heroTitle: 'Navigate Dhaka safely<br />with GoliSafe',
+        heroSub: 'Avoid waterlogging, open manholes, dark alleys, extortion choke-points, and unsafe footbridges in real time. Download our free open-source Android app below.',
+        apkSmall: 'Direct Download',
+        fossSmall: 'Get it on FOSS',
+        leftTitle: 'Hazard-aware safe routing',
+        leftDesc: 'Compare Safest vs. Fastest routes for Walk and Driver/Biker modes. GoliSafe automatically detours around active waterlogging, open manholes, dark alleys, and ChandaAlert choke-points.',
+        rightTitle: 'Live compass &amp; turn-by-turn alerts',
+        rightDesc: 'Real-time GPS tracking, live compass orientation arrow, bilingual voice guidance, and instant geofence alerts when approaching high-risk street hazards ahead.',
+        qrTitle: 'Scan to Download APK',
+        fossHeading: 'FOSS Platforms &amp; CI/CD',
+        installHeading: 'Quick Install (Android)'
       },
       bn: {
-        heroTitle: 'ঢাকার রাস্তার জন্য কমিউনিটি-ভিত্তিক নিরাপদ নেভিগেশন।',
-        heroSub: 'ওপেন-সোর্স (FOSS) অ্যান্ড্রয়েড অ্যাপ যা জলাবদ্ধতা, খোলা ম্যানহোল, অন্ধকার গলি, চাঁদাবাজি পয়েন্ট এবং অনিরাপদ ফুটব্রিজ এড়িয়ে নিরাপদ পথ দেখায়।',
-        downloadCta: () => `APK ডাউনলোড (${latestTag})`,
-        obtainiumCta: 'Obtainium-এ যুক্ত করুন',
-        qrTitle: 'অ্যান্ড্রয়েডে ইনস্টল',
-        qrSub: 'সরাসরি সর্বশেষ APK ডাউনলোড করতে ফোনের ক্যামেরা দিয়ে স্ক্যান করুন।',
-        fossTitle: 'FOSS ডিস্ট্রিবিউশন',
-        fossSub: 'অটোমেটেড GitHub রিলিজ ও ওপেন-সোর্স অ্যাপ স্টোর মেটাডেটা।',
-        featuresTitle: 'মূল ফিচারসমূহ',
-        featuresSub: 'ঢাকার রাস্তা, গলি ও রাতের যাতায়াতের জন্য তৈরি।',
-        installTitle: 'ইনস্টলেশন',
-        installSub: 'সরাসরি Android APK ইনস্টল করতে ৩০ সেকেন্ডেরও কম লাগে।'
+        heroTitle: 'ঢাকার রাস্তায় নিরাপদ চলাচল<br />GoliSafe-এর সাথে',
+        heroSub: 'জলাবদ্ধতা, খোলা ম্যানহোল, অন্ধকার গলি, চাঁদাবাজি পয়েন্ট এবং অনিরাপদ ফুটব্রিজ এড়িয়ে রিয়েল-টাইম নিরাপদ পথ। নিচ থেকে ফ্রি ওপেন-সোর্স Android অ্যাপ ডাউনলোড করুন।',
+        apkSmall: 'ডাইরেক্ট ডাউনলোড',
+        fossSmall: 'FOSS অ্যাপ স্টোর',
+        leftTitle: 'ঝুঁকিমুক্ত নিরাপদ রুট',
+        leftDesc: 'হাঁটা ও ড্রাইভার/বাইকার মোডে নিরাপদ বনাম দ্রুততম পথ তুলনা করুন। জলাবদ্ধতা, গর্ত, অন্ধকার গলি ও চাঁদা পয়েন্ট অটোমেটিক এড়িয়ে রুট দেখায়।',
+        rightTitle: 'লাইভ কম্পাস ও টার্ন-বাই-টার্ন অ্যালার্ট',
+        rightDesc: 'রিয়েল-টাইম GPS ট্র্যাকিং, লাইভ কম্পাস অ্যারো, বাংলা/ইংরেজি ভয়েস গাইড এবং সামনে ঝুঁকি থাকলে সাথে সাথেই সতর্কবার্তা।',
+        qrTitle: 'QR স্ক্যান করে APK ডাউনলোড',
+        fossHeading: 'FOSS প্ল্যাটফর্ম ও CI/CD',
+        installHeading: 'ইনস্টল করার নিয়ম (Android)'
       }
     };
 
-    let lang = 'en';
     function applyCopy() {
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        const val = COPY[lang][key];
-        if (!val) return;
-        el.innerHTML = typeof val === 'function' ? val() : val;
+        if (COPY[lang][key]) el.innerHTML = COPY[lang][key];
       });
+      document.getElementById('apkMainLabel').textContent =
+        lang === 'bn' ? `Android APK (${latestTag})` : `Android APK (${latestTag})`;
     }
 
     const langBtn = document.getElementById('langToggle');
@@ -608,27 +568,22 @@
         const sums = (release.assets || []).find((a) => a.name.includes('SHA256'));
 
         latestTag = tag;
-        document.getElementById('versionTag').textContent = tag;
         applyCopy();
 
         if (apk) {
           const sizeMb = (apk.size / (1024 * 1024)).toFixed(1);
-          const dateStr = new Date(release.published_at).toLocaleDateString();
           document.getElementById('downloadBtn').href = apk.browser_download_url;
           document.getElementById('qrImg').src =
             'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' +
             encodeURIComponent(apk.browser_download_url);
-          document.getElementById('releaseMeta').innerHTML =
-            `<span>Version: <strong>${tag}</strong></span>` +
-            `<span>Size: <strong>${sizeMb} MB</strong></span>` +
-            `<span>Released: <strong>${dateStr}</strong></span>` +
-            `<span>Package: <strong>com.golisafe.app</strong></span>`;
+          document.getElementById('releaseMeta').textContent =
+            `${tag} · ${sizeMb} MB · Android 8.0+ · MIT FOSS`;
         }
         if (sums) {
           document.getElementById('checksumLink').href = sums.browser_download_url;
         }
       } catch (e) {
-        // Keep v1.0.0 direct links as fallback
+        // Keep v1.0.0 fallback links
       }
     }
     loadLatestRelease();
