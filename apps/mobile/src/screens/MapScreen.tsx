@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Image,
   Modal,
   Platform,
@@ -1006,145 +1007,179 @@ export default function MapScreen() {
     [isNighttime, sendProximityLocalNotification, speakProximityWarning],
   );
 
-  // Watch live GPS foreground updates + immediately center on user's REAL location on startup
+  // Real-time GPS tracking with watchPositionAsync + Android OEM watchdog polling fallback
   useEffect(() => {
     let sub: Location.LocationSubscription | null = null;
     let mounted = true;
+    let watchdogTimer: ReturnType<typeof setInterval> | null = null;
+    let lastWatchTickAt = 0;
+    let isPolling = false;
+    let permissionGranted = false;
+
+    const applyLiveLocation = (
+      loc: Location.LocationObject,
+      fromWatch: boolean,
+    ) => {
+      if (!mounted || !loc?.coords) return;
+      if (fromWatch) {
+        lastWatchTickAt = Date.now();
+      }
+
+      const nextCoords = {
+        latitude: loc.coords.latitude,
+        longitude: loc.coords.longitude,
+      };
+      const acc =
+        typeof loc.coords.accuracy === 'number' ? loc.coords.accuracy : 25;
+      const speed =
+        typeof loc.coords.speed === 'number' && loc.coords.speed >= 0
+          ? loc.coords.speed
+          : 0;
+
+      if (typeof loc.coords.accuracy === 'number') {
+        setGpsAccuracyMeters(loc.coords.accuracy);
+        if (loc.coords.accuracy <= 120) {
+          setGpsBannerDismissed(false);
+        }
+      }
+
+      const prev = lastGoodGpsRef.current;
+      let computedHeading: number | null = userHeadingRef.current;
+      if (prev) {
+        const jumpMeters = computeDistanceMeters(
+          prev.latitude,
+          prev.longitude,
+          nextCoords.latitude,
+          nextCoords.longitude,
+        );
+        // Only drop extreme cell-tower spikes (>120m accuracy) when we already have a crisp fix
+        if (acc > 120 && prev.accuracy <= 35) {
+          return;
+        }
+        // Very light anti-jitter: 1.5m when navigating/moving, 3m when standing still
+        const minMoveMeters =
+          isNavigatingRef.current || speed >= 0.4 ? 1.5 : 3;
+        if (jumpMeters < minMoveMeters) {
+          return;
+        }
+        if (
+          speed >= 0.8 &&
+          typeof loc.coords.heading === 'number' &&
+          loc.coords.heading >= 0 &&
+          loc.coords.heading <= 360
+        ) {
+          computedHeading = Math.round(loc.coords.heading);
+        } else if (jumpMeters >= 8 && computedHeading === null) {
+          computedHeading = Math.round(
+            computeBearingDegrees(
+              prev.latitude,
+              prev.longitude,
+              nextCoords.latitude,
+              nextCoords.longitude,
+            ),
+          );
+        }
+      }
+
+      pendingGpsMoveRef.current = null;
+      lastGoodGpsRef.current = { ...nextCoords, accuracy: acc };
+      if (computedHeading !== null) {
+        userHeadingRef.current = computedHeading;
+        setUserHeading(computedHeading);
+      }
+      setUserLocation(nextCoords);
+      setHasRealGpsFix(true);
+      const headingArg =
+        computedHeading !== null ? String(computedHeading) : 'null';
+      webViewRef.current?.injectJavaScript(
+        `window.updateUserLocation && window.updateUserLocation(${nextCoords.latitude}, ${nextCoords.longitude}, ${headingArg}); true;`,
+      );
+    };
+
+    const pollOnce = async () => {
+      if (!mounted || !permissionGranted || isPolling) return;
+      if (AppState.currentState !== 'active') return;
+      isPolling = true;
+      try {
+        const pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.High,
+        });
+        applyLiveLocation(pos, false);
+      } catch {
+        // Transient GPS timeout; next tick will retry
+      } finally {
+        isPolling = false;
+      }
+    };
+
+    const startWatcher = async () => {
+      try {
+        sub?.remove();
+        sub = null;
+        sub = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Highest,
+            distanceInterval: 0,
+            timeInterval: 1500,
+          },
+          (loc) => applyLiveLocation(loc, true),
+        );
+      } catch {
+        // Watchdog polling below will still keep location live
+      }
+    };
 
     (async () => {
       try {
         const perm = await Location.requestForegroundPermissionsAsync();
         if (!perm.granted || !mounted) return;
+        permissionGranted = true;
 
-        // Immediate initial real GPS fix (High accuracy) so map centers on user's actual neighborhood
-        try {
-          const lastKnown = await Location.getLastKnownPositionAsync();
-          if (mounted && lastKnown?.coords) {
+        // 1. Register continuous watchPositionAsync IMMEDIATELY (never block behind getCurrentPositionAsync)
+        startWatcher();
+
+        // 2. Fire fast initial fixes in parallel so the map snaps right away
+        Location.getLastKnownPositionAsync()
+          .then((lastKnown) => {
+            if (!mounted || !lastKnown?.coords) return;
             const lkCoords = {
               latitude: lastKnown.coords.latitude,
               longitude: lastKnown.coords.longitude,
             };
-            setUserLocation(lkCoords);
-            setMapCenter(lkCoords);
-            setHasRealGpsFix(true);
-          }
-          const initialPos = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.High,
-          });
-          if (mounted && initialPos?.coords) {
-            const realCoords = {
-              latitude: initialPos.coords.latitude,
-              longitude: initialPos.coords.longitude,
-            };
-            const acc =
-              typeof initialPos.coords.accuracy === 'number'
-                ? initialPos.coords.accuracy
-                : 30;
-            lastGoodGpsRef.current = { ...realCoords, accuracy: acc };
-            setUserLocation(realCoords);
-            setMapCenter(realCoords);
-            setHasRealGpsFix(true);
-            if (typeof initialPos.coords.accuracy === 'number') {
-              setGpsAccuracyMeters(initialPos.coords.accuracy);
-            }
-          }
-        } catch {
-          // Will use watchPositionAsync update below
-        }
-
-        sub = await Location.watchPositionAsync(
-          {
-            accuracy: Location.Accuracy.BestForNavigation,
-            distanceInterval: 2,
-            timeInterval: 1000,
-          },
-          (loc) => {
-            if (!mounted) return;
-            const nextCoords = {
-              latitude: loc.coords.latitude,
-              longitude: loc.coords.longitude,
-            };
-            const acc =
-              typeof loc.coords.accuracy === 'number'
-                ? loc.coords.accuracy
-                : 30;
-            const speed =
-              typeof loc.coords.speed === 'number' && loc.coords.speed >= 0
-                ? loc.coords.speed
-                : 0;
-
-            if (typeof loc.coords.accuracy === 'number') {
-              setGpsAccuracyMeters(loc.coords.accuracy);
-              if (loc.coords.accuracy <= 120) {
-                setGpsBannerDismissed(false);
-              }
-            }
-
-            // Responsive real-time GPS tracking while walking/riding; only reject wild cell-tower glitches
-            const prev = lastGoodGpsRef.current;
-            let computedHeading: number | null = userHeadingRef.current;
-            if (prev) {
-              const jumpMeters = computeDistanceMeters(
-                prev.latitude,
-                prev.longitude,
-                nextCoords.latitude,
-                nextCoords.longitude,
-              );
-              // Ignore sudden low-accuracy cell-tower spike when we already have a solid GPS fix
-              if (acc > 90 && prev.accuracy <= 35) {
-                return;
-              }
-              const minMoveMeters =
-                isNavigatingRef.current || speed >= 0.5
-                  ? 2
-                  : acc <= 20
-                    ? 3
-                    : 5;
-              if (jumpMeters < minMoveMeters) {
-                return;
-              }
-              if (
-                speed >= 0.8 &&
-                typeof loc.coords.heading === 'number' &&
-                loc.coords.heading >= 0 &&
-                loc.coords.heading <= 360
-              ) {
-                computedHeading = Math.round(loc.coords.heading);
-              } else if (jumpMeters >= 8 && computedHeading === null) {
-                computedHeading = Math.round(
-                  computeBearingDegrees(
-                    prev.latitude,
-                    prev.longitude,
-                    nextCoords.latitude,
-                    nextCoords.longitude,
-                  ),
-                );
-              }
-            }
-
-            pendingGpsMoveRef.current = null;
-            lastGoodGpsRef.current = { ...nextCoords, accuracy: acc };
-            if (computedHeading !== null) {
-              userHeadingRef.current = computedHeading;
-              setUserHeading(computedHeading);
-            }
-            setUserLocation(nextCoords);
-            setHasRealGpsFix(true);
-            const headingArg =
-              computedHeading !== null ? String(computedHeading) : 'null';
-            webViewRef.current?.injectJavaScript(
-              `window.updateUserLocation && window.updateUserLocation(${nextCoords.latitude}, ${nextCoords.longitude}, ${headingArg}); true;`,
+            setUserLocation((prev) =>
+              lastGoodGpsRef.current ? prev : lkCoords,
             );
-          },
-        );
+            setMapCenter((prev) => (lastGoodGpsRef.current ? prev : lkCoords));
+            setHasRealGpsFix(true);
+          })
+          .catch(() => {});
+
+        pollOnce();
+
+        // 3. Android OEM watchdog: if watchPositionAsync hasn't fired in >3s, actively poll every 2.5s
+        watchdogTimer = setInterval(() => {
+          if (!mounted || AppState.currentState !== 'active') return;
+          if (Date.now() - lastWatchTickAt > 3000) {
+            pollOnce();
+          }
+        }, 2500);
       } catch {
         // Fallback to DHAKA_CENTER if location services unavailable
       }
     })();
 
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && permissionGranted && mounted) {
+        startWatcher();
+        pollOnce();
+      }
+    });
+
     return () => {
       mounted = false;
       sub?.remove();
+      appStateSub.remove();
+      if (watchdogTimer) clearInterval(watchdogTimer);
     };
   }, []);
 
@@ -1152,16 +1187,20 @@ export default function MapScreen() {
   useEffect(() => {
     let mounted = true;
     let headingSub: Location.LocationSubscription | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let lastSentDeg: number | null = null;
     let lastSentAt = 0;
 
-    (async () => {
+    const attachHeading = async () => {
       try {
         const perm = await Location.getForegroundPermissionsAsync();
         if (!perm.granted) {
-          const req = await Location.requestForegroundPermissionsAsync();
-          if (!req.granted || !mounted) return;
+          if (mounted) {
+            retryTimer = setTimeout(attachHeading, 1500);
+          }
+          return;
         }
+        if (!mounted) return;
         headingSub = await Location.watchHeadingAsync((h) => {
           if (!mounted) return;
           const raw =
@@ -1191,10 +1230,13 @@ export default function MapScreen() {
       } catch {
         // Compass sensor not available on device
       }
-    })();
+    };
+
+    retryTimer = setTimeout(attachHeading, 600);
 
     return () => {
       mounted = false;
+      if (retryTimer) clearTimeout(retryTimer);
       headingSub?.remove();
     };
   }, []);
