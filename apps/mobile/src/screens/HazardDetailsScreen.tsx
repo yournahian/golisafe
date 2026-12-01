@@ -246,7 +246,7 @@ export default function HazardDetailsScreen({
             </Text>
           </View>
 
-          {/* FR-17: Footbridge vs Zebra Crossing Comparison Card */}
+          {/* Footbridge vs Zebra Crossing Comparison Card */}
           {hazard.category === 'unsafe_footbridge' && (
             <View
               style={[

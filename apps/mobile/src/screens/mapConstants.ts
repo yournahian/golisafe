@@ -46,7 +46,7 @@ export interface CrossingSafetyMarker {
   note: string;
 }
 
-// FR-17: Key Dhaka intersection footbridge vs zebra crossing safety indicators
+// Key Dhaka intersection footbridge vs zebra crossing safety indicators
 export const DHAKA_CROSSINGS: CrossingSafetyMarker[] = [
   {
     id: 'crossing-farmgate-zebra',

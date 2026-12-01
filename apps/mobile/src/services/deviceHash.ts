@@ -44,7 +44,7 @@ async function getOrCreateInstallUuid(): Promise<string> {
 }
 
 /**
- * FR-02: Computes a non-reversible salted SHA-256 hash of the persisted
+ * Computes a non-reversible salted SHA-256 hash of the persisted
  * random installation UUID (zero PII — no IMEI, MAC, phone, or name).
  */
 export async function getDeviceHash(): Promise<string> {

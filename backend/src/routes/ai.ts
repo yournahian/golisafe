@@ -55,7 +55,7 @@ const DHAKA_LANDMARKS = [
 
 /**
  * Fast Bangla, Banglish, and English rule-based heuristic classifier.
- * Invoked as an immediate offline/timeout fallback per SRS NFR-19.
+ * Invoked as an immediate offline/timeout fallback.
  */
 function heuristicClassify(
   text = '',

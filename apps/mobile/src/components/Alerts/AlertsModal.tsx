@@ -208,7 +208,6 @@ export const AlertsModal: React.FC<AlertsModalProps> = ({
   isDarkMode = true,
   language = 'en',
   onSelectHazard,
-  onOpenReport,
 }) => {
   const isDark = Boolean(isDarkMode);
   const bn = language === 'bn';

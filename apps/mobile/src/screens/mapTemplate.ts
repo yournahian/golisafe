@@ -419,7 +419,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
     });
     updateUserOverlayPosition();
 
-    // FR-17: Render Dhaka safe zebra crossings vs unsafe footbridge indicators
+    // Render Dhaka safe zebra crossings vs unsafe footbridge indicators
     function renderCrossingsLayer() {
       crossingsLayer.clearLayers();
       if (!Array.isArray(DHAKA_CROSSINGS)) return;
@@ -506,7 +506,7 @@ export const LEAFLET_HTML = `<!DOCTYPE html>
         draggable: true
       }).addTo(map);
 
-      // NFR-18: Allow fine-tuning pin placement in low-GPS alleys via dragend
+      // Allow fine-tuning pin placement via dragend
       tappedPinMarker.on('dragend', function(ev) {
         const pos = ev.target.getLatLng();
         if (window.ReactNativeWebView && pos) {

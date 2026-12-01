@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   Image,
   Modal,
@@ -717,7 +716,7 @@ export default function MapScreen() {
 
   const setHazards = setLiveHazards;
 
-  // Auth & Citizen Reputation State (FR-04 backend-synced device trust)
+  // Auth & Citizen Reputation State
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
@@ -1276,8 +1275,7 @@ export default function MapScreen() {
       return;
     }
 
-    // For live classroom/demo presentation when GPS is >100m from qualifying pins:
-    // simulate user position ~85m ahead of the nearest active High/Critical or night-priority hazard
+    // In Test Mode when GPS is >100m from qualifying pins, simulate position ~85m ahead of nearest hazard
     const nightWindowActive = isNighttime || isDeviceNightHours();
     const eligibleHazards = hazards.filter((h) => {
       if (h.status === 'resolved' || h.status === 'expired') return false;
@@ -1898,7 +1896,7 @@ export default function MapScreen() {
     [filteredHazards, selectedHazardId],
   );
 
-  // FR-16: Detect active extortion choke-points within 2km when Driver/Biker mode is active
+  // Detect active extortion choke-points within 2km when Driver/Biker mode is active
   const nearestExtortionChokepoint = useMemo(() => {
     if (viewMode !== 'driver_biker') return null;
 
@@ -2674,7 +2672,7 @@ export default function MapScreen() {
       </View>
       )}
 
-      {/* Dismissible Live Proximity Geofencing Danger HUD Banner (FR-18, FR-19, FR-20, FR-21) */}
+      {/* Live Proximity Geofencing Banner */}
       {proximityAlert ? (
         <View style={[styles.proximityBanner, { top: topInset + 148 }]}>
           <View style={styles.proximityBannerTopRow}>
@@ -2784,7 +2782,7 @@ export default function MapScreen() {
           </TouchableOpacity>
         </View>
       ) : demoMode ? (
-        /* Discreet Live Demo Proximity Check Pill (visible in Test Mode only) */
+        /* Proximity Check Pill (Test Mode only) */
         <TouchableOpacity
           style={[
             styles.testAlertChip,
@@ -2806,7 +2804,7 @@ export default function MapScreen() {
         </TouchableOpacity>
       ) : null}
 
-      {/* Subtle Low GPS Accuracy Banner (>120m so indoor ±65-100m doesn't spam, NFR-18) */}
+      {/* Low GPS Accuracy Banner (>120m) */}
       {gpsAccuracyMeters !== null &&
         gpsAccuracyMeters > 120 &&
         !gpsBannerDismissed &&
@@ -2843,7 +2841,7 @@ export default function MapScreen() {
           </View>
         )}
 
-      {/* FR-16: Driver/Biker Auto Side-Street Detour Suggestion Banner */}
+      {/* Driver/Biker Side-Street Detour Banner */}
       {viewMode === 'driver_biker' &&
         nearestExtortionChokepoint &&
         !driverBypassDismissed &&
@@ -3257,7 +3255,7 @@ export default function MapScreen() {
         </TouchableOpacity>
       </Modal>
 
-      {/* Sleek Floating Multi-Route Risk Selector Card (Safest vs Fastest) */}
+      {/* Multi-Route Risk Selector Card (Safest vs Fastest) */}
       {hasActiveRoutes && !selectedHazard && !isNavigating && (
         <View
           style={[

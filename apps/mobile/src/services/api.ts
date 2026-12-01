@@ -167,30 +167,6 @@ function scorePolylineRisk(
   return { riskScore, hazardsNearRoute, blockingHazards };
 }
 
-function buildFallbackArc(
-  startLat: number,
-  startLng: number,
-  endLat: number,
-  endLng: number,
-  offsetFactor: number,
-): Array<[number, number]> {
-  const points: Array<[number, number]> = [];
-  const steps = 14;
-  const dx = endLng - startLng;
-  const dy = endLat - startLat;
-  const perpX = -dy;
-  const perpY = dx;
-
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const arc = Math.sin(t * Math.PI) * offsetFactor;
-    const lat = Number((startLat + t * dy + arc * perpY).toFixed(6));
-    const lng = Number((startLng + t * dx + arc * perpX).toFixed(6));
-    points.push([lat, lng]);
-  }
-  return points;
-}
-
 export async function fetchHazards(): Promise<HazardRecord[]> {
   try {
     const response = await fetch(`${API_BASE_URL}/hazards`);
@@ -287,7 +263,7 @@ export async function createHazard(
       throw err;
     }
 
-    // Network unreachable -> enqueue in offline queue (NFR-20)
+    // Network unreachable -> enqueue in offline queue
     const queued = await enqueueOfflineReport(payload);
     return {
       id: queued.id,

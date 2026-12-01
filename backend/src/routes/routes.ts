@@ -3,7 +3,6 @@ import {
   getSupabaseClient,
   DEFAULT_MOCK_HAZARDS,
   HazardRecord,
-  HazardSeverity,
 } from './hazards';
 
 export interface RouteOption {

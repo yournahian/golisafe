@@ -23,7 +23,7 @@ export interface QueuedHazardReport {
 }
 
 /**
- * NFR-10: Persist latest fetched hazards locally in AsyncStorage for offline map viewing.
+ * Persist latest fetched hazards locally in AsyncStorage for offline map viewing.
  */
 export async function saveCachedHazards(
   hazards: HazardRecord[],
@@ -36,7 +36,7 @@ export async function saveCachedHazards(
 }
 
 /**
- * NFR-10: Retrieve cached hazards when the device is offline or backend is unreachable.
+ * Retrieve cached hazards when the device is offline or backend is unreachable.
  */
 export async function getCachedHazards(): Promise<HazardRecord[]> {
   try {
@@ -50,7 +50,7 @@ export async function getCachedHazards(): Promise<HazardRecord[]> {
 }
 
 /**
- * NFR-20: Read pending offline hazard reports waiting to sync.
+ * Read pending offline hazard reports waiting to sync.
  */
 export async function getOfflineQueue(): Promise<QueuedHazardReport[]> {
   try {
@@ -69,7 +69,7 @@ export async function getOfflineQueueCount(): Promise<number> {
 }
 
 /**
- * NFR-20: Queue a failed POST /api/hazards submission locally for later auto-sync.
+ * Queue a failed POST /api/hazards submission locally for later auto-sync.
  */
 export async function enqueueOfflineReport(
   payload: OfflineHazardPayload,
@@ -95,7 +95,7 @@ export async function enqueueOfflineReport(
 }
 
 /**
- * NFR-20: Flush queued offline reports to POST /api/hazards when connectivity returns.
+ * Flush queued offline reports to POST /api/hazards when connectivity returns.
  */
 export async function flushOfflineQueue(
   apiBaseUrl: string = DEFAULT_API_BASE_URL,

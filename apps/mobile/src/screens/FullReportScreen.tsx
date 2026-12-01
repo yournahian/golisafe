@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   BackHandler,
   Image,
   Platform,
@@ -23,7 +22,7 @@ import type {
 } from '../../../../packages/shared/api-contract';
 import type { QuickReportHazardPayload } from '../components/Report/QuickReportModal';
 import AppDialog, { type AppDialogConfig } from '../components/AppDialog';
-import { TRANSLATIONS, type Language } from '../i18n/translations';
+import type { Language } from '../i18n/translations';
 import {
   classifyWithAI,
   readFileAsBase64,
@@ -222,11 +221,9 @@ export default function FullReportScreen({
   isDark = true,
   language = 'en',
   onClose,
-  onOpenAlerts,
   onSubmitHazard,
 }: FullReportScreenProps) {
   const theme = isDark ? DARK_THEME : LIGHT_THEME;
-  const t = TRANSLATIONS[language];
 
   const [category, setCategory] = useState<HazardCategory>('pothole_manhole');
   const [severity, setSeverity] = useState<HazardSeverity>('Medium');
@@ -255,7 +252,7 @@ export default function FullReportScreen({
   const [aiResult, setAiResult] = useState<AiClassificationResult | null>(null);
   const [dialogConfig, setDialogConfig] = useState<AppDialogConfig | null>(null);
 
-  // FR-09 Lux sensor state for unlit_alley
+  // Lux sensor state for unlit_alley
   const [luxReading, setLuxReading] = useState<number | null>(null);
   const [sensorAvailable, setSensorAvailable] = useState<boolean | null>(null);
 
