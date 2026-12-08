@@ -186,11 +186,25 @@ router.post('/classify', async (req: Request, res: Response) => {
     req.body as ClassifyRequest;
 
   const combinedText = (text || '').trim();
-  const apiKey = (process.env.GEMINI_API_KEY || '')
+  const customApiKey = (
+    process.env.AI_API_KEY ||
+    process.env.TOKENHARBOR_API_KEY ||
+    ''
+  )
+    .trim()
+    .replace(/^["']|["']$/g, '');
+  const customBaseUrl = (
+    process.env.AI_BASE_URL || 'https://tokenharbor.ai/v1'
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const customModel = (process.env.AI_MODEL || 'deepseek-v4-flash').trim();
+
+  const geminiApiKey = (process.env.GEMINI_API_KEY || '')
     .trim()
     .replace(/^["']|["']$/g, '');
 
-  if (!apiKey) {
+  if (!customApiKey && !geminiApiKey) {
     const heuristic = heuristicClassify(combinedText, currentCategory);
     return res.status(200).json(heuristic);
   }
@@ -201,34 +215,6 @@ router.post('/classify', async (req: Request, res: Response) => {
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const candidateModels = process.env.GEMINI_MODEL
-      ? [process.env.GEMINI_MODEL.trim()]
-      : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
-
-    const parts: any[] = [];
-
-    if (imageBase64) {
-      parts.push({
-        inline_data: {
-          mime_type: 'image/jpeg',
-          data: imageBase64.replace(/^data:image\/[^;]+;base64,/, ''),
-        },
-      });
-    }
-
-    if (audioBase64) {
-      const resolvedMime =
-        audioMimeType && audioMimeType.startsWith('audio/')
-          ? audioMimeType
-          : 'audio/mp4';
-      parts.push({
-        inline_data: {
-          mime_type: resolvedMime,
-          data: audioBase64.replace(/^data:audio\/[^;]+;base64,/, ''),
-        },
-      });
-    }
-
     const systemPrompt =
       'You are an expert AI civic-safety hazard classifier for GoliSafe in Dhaka, Bangladesh.\n' +
       'You receive citizen voice audio (Bangla, Banglish, or English), a street photo, and/or text.\n\n' +
@@ -253,59 +239,152 @@ router.post('/classify', async (req: Request, res: Response) => {
       '- Extract "landmark_context" only if a Dhaka area/road is clearly mentioned.\n' +
       '- Return ONLY a valid JSON object with keys: transcript, reasoning, category, severity, landmark_context, waterlogging_depth, confidence.';
 
-    parts.push({
-      text: combinedText
-        ? `Additional user note: "${combinedText}". Analyze the attached audio/image/note carefully and return JSON.`
-        : 'Analyze the attached audio and/or image carefully following the system rules and return JSON.',
-    });
+    const userPromptText = combinedText
+      ? `Additional user note: "${combinedText}". Analyze the attached audio/image/note carefully and return ONLY a JSON object.`
+      : 'Analyze the attached audio and/or image carefully following the system rules and return ONLY a JSON object.';
 
-    let response: any = null;
-    let usedModel = candidateModels[0];
-    const failureDetails: string[] = [];
+    let rawText = '{}';
+    let usedModel = customApiKey ? customModel : 'gemini-3.5-flash-lite';
 
-    for (const model of candidateModels) {
-      usedModel = model;
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const attempt = await fetch(geminiUrl, {
+    if (customApiKey) {
+      const contentParts: any[] = [];
+      if (imageBase64) {
+        const cleanImg = imageBase64.replace(/^data:image\/[^;]+;base64,/, '');
+        contentParts.push({
+          type: 'image_url',
+          image_url: { url: `data:image/jpeg;base64,${cleanImg}` },
+        });
+      }
+      if (audioBase64) {
+        const cleanAudio = audioBase64.replace(/^data:audio\/[^;]+;base64,/, '');
+        const audioFormat =
+          audioMimeType && audioMimeType.includes('wav')
+            ? 'wav'
+            : audioMimeType && audioMimeType.includes('mp3')
+              ? 'mp3'
+              : 'mp4';
+        contentParts.push({
+          type: 'input_audio',
+          input_audio: { data: cleanAudio, format: audioFormat },
+        });
+      }
+      contentParts.push({ type: 'text', text: userPromptText });
+
+      const oaiRes = await fetch(`${customBaseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${customApiKey}`,
         },
         body: JSON.stringify({
-          system_instruction: {
-            parts: [{ text: systemPrompt }],
-          },
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            response_mime_type: 'application/json',
-            temperature: 0.0,
-          },
+          model: customModel,
+          temperature: 0.0,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            {
+              role: 'user',
+              content: contentParts.length === 1 ? userPromptText : contentParts,
+            },
+          ],
         }),
         signal: controller.signal,
       });
-      if (attempt.ok) {
-        response = attempt;
-        break;
+
+      clearTimeout(timeoutId);
+
+      if (!oaiRes.ok) {
+        let errSnippet = '';
+        try {
+          const errJson: any = await oaiRes.json();
+          errSnippet = errJson?.error?.message?.slice(0, 80) || errJson?.error?.code || '';
+        } catch {
+          // ignore
+        }
+        throw new Error(
+          `AI provider failed [${customModel}:${oaiRes.status}${errSnippet ? `(${errSnippet})` : ''}]`,
+        );
       }
-      let errSnippet = '';
-      try {
-        const errJson: any = await attempt.json();
-        errSnippet = errJson?.error?.status || errJson?.error?.message?.slice(0, 60) || '';
-      } catch {
-        // ignore
+
+      const oaiJson: any = await oaiRes.json();
+      rawText = oaiJson?.choices?.[0]?.message?.content || '{}';
+    } else {
+      const candidateModels = process.env.GEMINI_MODEL
+        ? [process.env.GEMINI_MODEL.trim()]
+        : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+
+      const parts: any[] = [];
+
+      if (imageBase64) {
+        parts.push({
+          inline_data: {
+            mime_type: 'image/jpeg',
+            data: imageBase64.replace(/^data:image\/[^;]+;base64,/, ''),
+          },
+        });
       }
-      failureDetails.push(`${model}:${attempt.status}${errSnippet ? `(${errSnippet})` : ''}`);
+
+      if (audioBase64) {
+        const resolvedMime =
+          audioMimeType && audioMimeType.startsWith('audio/')
+            ? audioMimeType
+            : 'audio/mp4';
+        parts.push({
+          inline_data: {
+            mime_type: resolvedMime,
+            data: audioBase64.replace(/^data:audio\/[^;]+;base64,/, ''),
+          },
+        });
+      }
+
+      parts.push({ text: userPromptText });
+
+      let response: any = null;
+      const failureDetails: string[] = [];
+
+      for (const model of candidateModels) {
+        usedModel = model;
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiApiKey}`;
+        const attempt = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [{ text: systemPrompt }],
+            },
+            contents: [{ role: 'user', parts }],
+            generationConfig: {
+              response_mime_type: 'application/json',
+              temperature: 0.0,
+            },
+          }),
+          signal: controller.signal,
+        });
+        if (attempt.ok) {
+          response = attempt;
+          break;
+        }
+        let errSnippet = '';
+        try {
+          const errJson: any = await attempt.json();
+          errSnippet = errJson?.error?.status || errJson?.error?.message?.slice(0, 60) || '';
+        } catch {
+          // ignore
+        }
+        failureDetails.push(`${model}:${attempt.status}${errSnippet ? `(${errSnippet})` : ''}`);
+      }
+
+      clearTimeout(timeoutId);
+
+      if (!response || !response.ok) {
+        throw new Error(`Gemini API failed [${failureDetails.join(', ')}]`);
+      }
+
+      const jsonResult: any = await response.json();
+      rawText = jsonResult?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
     }
-
-    clearTimeout(timeoutId);
-
-    if (!response || !response.ok) {
-      throw new Error(`Gemini API failed [${failureDetails.join(', ')}]`);
-    }
-
-    const jsonResult: any = await response.json();
-    const rawText =
-      jsonResult?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
 
     // Parse extracted JSON
     let parsed: any = {};
