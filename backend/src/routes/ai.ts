@@ -186,7 +186,9 @@ router.post('/classify', async (req: Request, res: Response) => {
     req.body as ClassifyRequest;
 
   const combinedText = (text || '').trim();
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
 
   if (!apiKey) {
     const heuristic = heuristicClassify(combinedText, currentCategory);
@@ -194,14 +196,14 @@ router.post('/classify', async (req: Request, res: Response) => {
   }
 
   const hasMedia = Boolean(audioBase64 || imageBase64);
-  const timeoutMs = hasMedia ? 12000 : 7000;
+  const timeoutMs = hasMedia ? 20000 : 10000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const candidateModels = process.env.GEMINI_MODEL
-      ? [process.env.GEMINI_MODEL]
-      : ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+      ? [process.env.GEMINI_MODEL.trim()]
+      : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
 
     const parts: any[] = [];
 
@@ -259,6 +261,7 @@ router.post('/classify', async (req: Request, res: Response) => {
 
     let response: any = null;
     let usedModel = candidateModels[0];
+    const failureDetails: string[] = [];
 
     for (const model of candidateModels) {
       usedModel = model;
@@ -284,12 +287,20 @@ router.post('/classify', async (req: Request, res: Response) => {
         response = attempt;
         break;
       }
+      let errSnippet = '';
+      try {
+        const errJson: any = await attempt.json();
+        errSnippet = errJson?.error?.status || errJson?.error?.message?.slice(0, 60) || '';
+      } catch {
+        // ignore
+      }
+      failureDetails.push(`${model}:${attempt.status}${errSnippet ? `(${errSnippet})` : ''}`);
     }
 
     clearTimeout(timeoutId);
 
     if (!response || !response.ok) {
-      throw new Error(`Gemini API failed for models: ${candidateModels.join(', ')}`);
+      throw new Error(`Gemini API failed [${failureDetails.join(', ')}]`);
     }
 
     const jsonResult: any = await response.json();
