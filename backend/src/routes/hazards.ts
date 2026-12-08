@@ -1486,8 +1486,9 @@ router.post('/', async (req: Request, res: Response) => {
             // Non-fatal if device_tokens table unavailable
           }
 
-          // FR-04: Reward valid hazard report (+5 trust score)
+          // Reward valid hazard report (+5 trust score) and record creator's initial confirm vote
           await adjustDeviceTrust(supabase, deviceToken, 5, 0);
+          await recordDeviceVote(supabase, result.data.id, deviceToken, 'confirm');
 
           if (image_url && typeof image_url === 'string' && image_url.trim()) {
             try {
@@ -1534,6 +1535,7 @@ router.post('/', async (req: Request, res: Response) => {
       created_at: new Date().toISOString(),
     };
     mockHazards.unshift(newHazard);
+    await recordDeviceVote(null, newHazard.id, deviceToken, 'confirm');
     return res.status(201).json(newHazard);
   } catch (err: unknown) {
     const message =
