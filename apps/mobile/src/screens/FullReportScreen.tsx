@@ -258,6 +258,7 @@ export default function FullReportScreen({
 
   const miniMapRef = useRef<WebView>(null);
   const [miniMapReady, setMiniMapReady] = useState<boolean>(false);
+  const wasVisibleRef = useRef<boolean>(false);
 
   const effectiveInitLat =
     draft?.latitude ?? initialCoords?.latitude ?? userLocation.latitude;
@@ -266,9 +267,14 @@ export default function FullReportScreen({
 
   useEffect(() => {
     if (!visible) {
+      wasVisibleRef.current = false;
       setMiniMapReady(false);
       return;
     }
+    // Only initialize form state once when the screen opens, NOT on every live GPS tick
+    if (wasVisibleRef.current) return;
+    wasVisibleRef.current = true;
+
     setLatitude(effectiveInitLat);
     setLongitude(effectiveInitLng);
     setCategory(draft?.category ?? 'pothole_manhole');
