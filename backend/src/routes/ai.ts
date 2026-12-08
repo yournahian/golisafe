@@ -199,6 +199,12 @@ router.post('/classify', async (req: Request, res: Response) => {
     .trim()
     .replace(/\/+$/, '');
   const customModel = (process.env.AI_MODEL || 'deepseek-v4-flash').trim();
+  const customVisionModel = (
+    process.env.AI_VISION_MODEL || 'deepseek-v4.1-flash'
+  ).trim();
+  const groqApiKey = (process.env.GROQ_API_KEY || '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
 
   const geminiApiKey = (process.env.GEMINI_API_KEY || '')
     .trim()
@@ -245,8 +251,58 @@ router.post('/classify', async (req: Request, res: Response) => {
 
     let rawText = '{}';
     let usedModel = customApiKey ? customModel : 'gemini-3.5-flash-lite';
+    let transcribedVoice = '';
 
-    if (customApiKey) {
+    // If audio is attached and GROQ_API_KEY is configured, transcribe Bangla/Banglish/English audio first (~0.4s)
+    if (audioBase64 && groqApiKey) {
+      const cleanAudio = audioBase64.replace(/^data:audio\/[^;]+;base64,/, '');
+      const audioBuf = Buffer.from(cleanAudio, 'base64');
+      const ext =
+        audioMimeType && audioMimeType.includes('wav')
+          ? 'wav'
+          : audioMimeType && audioMimeType.includes('mp3')
+            ? 'mp3'
+            : 'm4a';
+      const mime =
+        audioMimeType && audioMimeType.startsWith('audio/')
+          ? audioMimeType
+          : 'audio/mp4';
+
+      const form = new FormData();
+      form.append('file', new Blob([audioBuf], { type: mime }), `voice.${ext}`);
+      form.append('model', 'whisper-large-v3-turbo');
+      form.append(
+        'prompt',
+        'Dhaka Bangladesh street safety hazard report in Bangla, Banglish, or English: পানি, জলাবদ্ধতা, গর্ত, ম্যানহোল, অন্ধকার গলি, চাঁদা, ফুটব্রিজ, waterlogging, pothole, manhole, dark alley, chanda, footbridge.',
+      );
+
+      const whisperRes = await fetch(
+        'https://api.groq.com/openai/v1/audio/transcriptions',
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${groqApiKey}` },
+          body: form,
+          signal: controller.signal,
+        },
+      );
+      if (whisperRes.ok) {
+        const wJson: any = await whisperRes.json();
+        transcribedVoice = (wJson?.text || '').trim();
+      }
+    }
+
+    const effectiveText = [transcribedVoice, combinedText]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    const effectiveUserPrompt = effectiveText
+      ? `Citizen report text/transcript: "${effectiveText}". Analyze carefully and return ONLY a JSON object.`
+      : userPromptText;
+
+    if (customApiKey && (!audioBase64 || transcribedVoice || imageBase64 || combinedText)) {
+      const targetModel = imageBase64 ? customVisionModel : customModel;
+      usedModel = targetModel;
+
       const contentParts: any[] = [];
       if (imageBase64) {
         const cleanImg = imageBase64.replace(/^data:image\/[^;]+;base64,/, '');
@@ -255,20 +311,7 @@ router.post('/classify', async (req: Request, res: Response) => {
           image_url: { url: `data:image/jpeg;base64,${cleanImg}` },
         });
       }
-      if (audioBase64) {
-        const cleanAudio = audioBase64.replace(/^data:audio\/[^;]+;base64,/, '');
-        const audioFormat =
-          audioMimeType && audioMimeType.includes('wav')
-            ? 'wav'
-            : audioMimeType && audioMimeType.includes('mp3')
-              ? 'mp3'
-              : 'mp4';
-        contentParts.push({
-          type: 'input_audio',
-          input_audio: { data: cleanAudio, format: audioFormat },
-        });
-      }
-      contentParts.push({ type: 'text', text: userPromptText });
+      contentParts.push({ type: 'text', text: effectiveUserPrompt });
 
       const oaiRes = await fetch(`${customBaseUrl}/chat/completions`, {
         method: 'POST',
@@ -277,14 +320,15 @@ router.post('/classify', async (req: Request, res: Response) => {
           Authorization: `Bearer ${customApiKey}`,
         },
         body: JSON.stringify({
-          model: customModel,
+          model: targetModel,
           temperature: 0.0,
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: systemPrompt },
             {
               role: 'user',
-              content: contentParts.length === 1 ? userPromptText : contentParts,
+              content:
+                contentParts.length === 1 ? effectiveUserPrompt : contentParts,
             },
           ],
         }),
@@ -302,13 +346,13 @@ router.post('/classify', async (req: Request, res: Response) => {
           // ignore
         }
         throw new Error(
-          `AI provider failed [${customModel}:${oaiRes.status}${errSnippet ? `(${errSnippet})` : ''}]`,
+          `AI provider failed [${targetModel}:${oaiRes.status}${errSnippet ? `(${errSnippet})` : ''}]`,
         );
       }
 
       const oaiJson: any = await oaiRes.json();
       rawText = oaiJson?.choices?.[0]?.message?.content || '{}';
-    } else {
+    } else if (geminiApiKey) {
       const candidateModels = process.env.GEMINI_MODEL
         ? [process.env.GEMINI_MODEL.trim()]
         : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
@@ -384,6 +428,10 @@ router.post('/classify', async (req: Request, res: Response) => {
 
       const jsonResult: any = await response.json();
       rawText = jsonResult?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    } else {
+      throw new Error(
+        'Voice transcription requires GROQ_API_KEY (TokenHarbor Agent Pass models do not accept raw audio)',
+      );
     }
 
     // Parse extracted JSON
@@ -406,7 +454,7 @@ router.post('/classify', async (req: Request, res: Response) => {
 
     const category: HazardCategory = VALID_CATEGORIES.includes(parsed.category)
       ? parsed.category
-      : heuristicClassify(combinedText, currentCategory).category;
+      : heuristicClassify(effectiveText || combinedText, currentCategory).category;
 
     const severity: HazardSeverity = VALID_SEVERITIES.includes(parsed.severity)
       ? parsed.severity
@@ -423,7 +471,7 @@ router.post('/classify', async (req: Request, res: Response) => {
       transcript:
         typeof parsed.transcript === 'string' && parsed.transcript.trim()
           ? parsed.transcript.trim()
-          : combinedText || undefined,
+          : transcribedVoice || combinedText || undefined,
       landmark_context: parsed.landmark_context || undefined,
       waterlogging_depth:
         category === 'waterlogging' &&
